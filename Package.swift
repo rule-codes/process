@@ -1,0 +1,121 @@
+// swift-tools-version: 6.4
+
+import PackageDescription
+
+let package = Package(
+    name: "process",
+    platforms: [
+        .macOS(.v27),
+        .iOS(.v27),
+        .tvOS(.v27),
+        .watchOS(.v27),
+        .visionOS(.v27),
+    ],
+    products: [
+        .library(name: "Process", targets: ["Process"])
+    ],
+    dependencies: [
+        .package(
+            url: "https://github.com/rule-codes/path",
+            branch: "main"
+        ),
+        .package(url: "https://github.com/rule-codes/kernel", branch: "main"),
+        .package(url: "https://github.com/rule-codes/posix", branch: "main"),
+        .package(url: "https://github.com/rule-codes/windows", branch: "main"),
+        .package(url: "https://github.com/rule-codes/strings", branch: "main"),
+        .package(url: "https://github.com/rule-codes/iso-9945", branch: "main"),
+    ],
+    targets: [
+        .target(
+            name: "Process",
+            dependencies: [
+                .product(name: "Kernel", package: "kernel"),
+                .product(name: "Path", package: "path"),
+                .product(
+                    name: "POSIX Kernel",
+                    package: "posix",
+                    condition: .when(platforms: [.macOS, .iOS, .tvOS, .watchOS, .visionOS, .linux])
+                ),
+
+                .product(
+                    name: "POSIX Kernel File",
+                    package: "posix",
+                    condition: .when(platforms: [.macOS, .iOS, .tvOS, .watchOS, .visionOS, .linux])
+                ),
+                .product(
+                    name: "POSIX Kernel Process",
+                    package: "posix",
+                    condition: .when(platforms: [.macOS, .iOS, .tvOS, .watchOS, .visionOS, .linux])
+                ),
+                .product(
+                    name: "ISO 9945 Kernel Poll",
+                    package: "iso-9945",
+                    condition: .when(platforms: [.macOS, .iOS, .tvOS, .watchOS, .visionOS, .linux])
+                ),
+                .product(
+                    name: "Windows Kernel Process",
+                    package: "windows",
+                    condition: .when(platforms: [.windows])
+                ),
+                .product(
+                    name: "Windows Kernel File",
+                    package: "windows",
+                    condition: .when(platforms: [.windows])
+                ),
+                .product(
+                    name: "Windows Kernel Thread",
+                    package: "windows",
+                    condition: .when(platforms: [.windows])
+                ),
+                .product(name: "Strings", package: "strings"),
+            ],
+            path: "Sources/Process"
+        ),
+        .testTarget(
+            name: "Process Tests",
+            dependencies: [
+                .target(name: "Process"),
+                .product(name: "Path", package: "path"),
+                .product(
+                    name: "Windows Kernel Process",
+                    package: "windows",
+                    condition: .when(platforms: [.windows])
+                ),
+                .product(
+                    name: "Windows Kernel Thread",
+                    package: "windows",
+                    condition: .when(platforms: [.windows])
+                ),
+                .product(
+                    name: "ISO 9945 Core",
+                    package: "iso-9945",
+                    condition: .when(platforms: [.macOS, .iOS, .tvOS, .watchOS, .visionOS, .linux])
+                ),
+                .product(
+                    name: "ISO 9945 Kernel Process",
+                    package: "iso-9945",
+                    condition: .when(platforms: [.macOS, .iOS, .tvOS, .watchOS, .visionOS, .linux])
+                ),
+                .product(
+                    name: "POSIX Kernel",
+                    package: "posix",
+                    condition: .when(platforms: [.macOS, .iOS, .tvOS, .watchOS, .visionOS, .linux])
+                ),
+            ]
+        ),
+    ],
+    swiftLanguageModes: [.v6]
+)
+
+for target in package.targets where ![.system, .binary, .plugin, .macro].contains(target.type) {
+    target.swiftSettings =
+        (target.swiftSettings ?? []) + [
+            .strictMemorySafety(),
+            .enableExperimentalFeature("Lifetimes"),
+            .enableUpcomingFeature("ExistentialAny"),
+            .enableUpcomingFeature("InferIsolatedConformances"),
+            .enableUpcomingFeature("InternalImportsByDefault"),
+            .enableUpcomingFeature("MemberImportVisibility"),
+            .enableUpcomingFeature("NonisolatedNonsendingByDefault"),
+        ]
+}

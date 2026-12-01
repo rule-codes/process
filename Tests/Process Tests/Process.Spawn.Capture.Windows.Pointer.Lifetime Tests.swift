@@ -1,0 +1,40 @@
+#if os(Windows)
+
+    import Path
+    import Testing
+    @testable import Process
+
+    extension Process.Spawn {
+        @Suite
+        struct Integration {
+            @Test
+            func `Spawn with simultaneous directory + environment: both the child's cwd and its environment reflect the values passed, not garbage from a dangling pointer`() throws {
+                let output = try Process.Spawn.run(
+                    Process.Spawn.Configuration(
+                        executable: "C:\\Windows\\System32\\cmd.exe",
+                        arguments: ["/C", "echo %CD% & set REGRESSION_MARKER"],
+                        environment: [
+                            "SystemRoot": "C:\\Windows",
+                            "REGRESSION_MARKER": "f-003-marker",
+                        ],
+                        stdout: .pipe,
+                        directory: try Path::Path(validating: "C:\\Windows\\System32")
+                    )
+                )
+                #expect(output.status == .exited(code: 0))
+
+                let bytes = try #require(output.stdout)
+                let text = Swift.String(decoding: bytes, as: UTF8.self)
+                #expect(
+                    text.lowercased().contains("system32"),
+                    "directory not observed by child, got: \(text)"
+                )
+                #expect(
+                    text.contains("REGRESSION_MARKER=f-003-marker"),
+                    "environment not observed by child, got: \(text)"
+                )
+            }
+        }
+    }
+
+#endif

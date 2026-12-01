@@ -1,0 +1,70 @@
+#if !os(Windows)
+    public import Kernel
+
+    extension Process {
+
+        public final class Reader: Sendable {
+
+            public let id: ISO.`9945`.Kernel.Process.ID
+
+            private let descriptor: ISO.`9945`.Kernel.Descriptor
+
+            internal init(
+                id: ISO.`9945`.Kernel.Process.ID,
+                descriptor: consuming ISO.`9945`.Kernel.Descriptor
+            ) {
+                self.id = id
+                self.descriptor = descriptor
+            }
+        }
+    }
+
+    extension Process.Reader {
+
+        public func read(upTo limit: UInt) throws(Process.Error) -> [UInt8] {
+            var chunk = [UInt8](repeating: 0, count: Int(limit))
+            do throws(ISO.`9945`.Kernel.IO.Read.Error) {
+                let count = try chunk.withUnsafeMutableBufferPointer {
+                    (raw: inout UnsafeMutableBufferPointer<UInt8>) throws(ISO.`9945`.Kernel.IO.Read.Error) -> Int in
+                    try unsafe POSIX.Kernel.IO.Read.read(descriptor, into: UnsafeMutableRawBufferPointer(raw))
+                }
+                chunk.removeLast(chunk.count - count)
+                return chunk
+            } catch {
+                throw .capture(error.code)
+            }
+        }
+
+        public func terminate() throws(Process.Error) {
+            do throws(ISO.`9945`.Kernel.Process.Error) {
+                try POSIX.Kernel.Process.Kill.kill(id, .kill)
+            } catch {
+                throw .spawn(error)
+            }
+        }
+
+        public func wait() throws(Process.Error) -> Process.Status {
+            try Process.Handle(id: id).wait()
+        }
+    }
+
+    extension Process.Spawn {
+
+        public static func reading(_ configuration: Configuration) throws(Process.Error) -> Process.Reader {
+            guard configuration.stdin == .inherit, configuration.stdout == .pipe, configuration.stderr == .inherit,
+                configuration.timeout == nil
+            else { throw .streamPolicyUnsupported }
+            var actions = try _makeActions()
+            let pipe = try _makePipe()
+            do throws(ISO.`9945`.Kernel.Process.Error) {
+                try actions.add(dup2: pipe.write, to: .stdout)
+                try actions.add(close: .init(pipe.read))
+            } catch {
+                throw .spawn(error)
+            }
+            try _addChdir(&actions, cwd: configuration.directory)
+            let pid = try _spawnWithActions(configuration, actions: &actions)
+            return Process.Reader(id: pid, descriptor: try _closeWriteEnd(pipe))
+        }
+    }
+#endif
