@@ -1,4 +1,4 @@
-internal import Strings
+internal import ISO_9899_String
 
 #if !os(Windows)
     internal import Path
