@@ -7,7 +7,7 @@
     import Testing
     @testable import Process
 
-    @Suite struct Fixture {}
+    struct Fixture {}
 
     extension Fixture {
 
@@ -27,7 +27,7 @@
             case inherited
         }
 
-        static func identity(of descriptor: Int32) throws -> Swift.String {
+        static func identity(of descriptor: Int32) throws(Failure) -> Swift.String {
             var status = stat()
             guard fstat(descriptor, &status) == 0 else {
                 throw Failure(description: "fstat(\(descriptor)) failed, errno \(errno)")
@@ -35,7 +35,7 @@
             return "\(status.st_ino)"
         }
 
-        static func uniqueOutput() throws -> Swift.String {
+        static func uniqueOutput() throws(Failure) -> Swift.String {
             var template = Array("/tmp/process-isolation-XXXXXX".utf8CString)
             let descriptor = template.withUnsafeMutableBufferPointer { mkstemp($0.baseAddress!) }
             guard descriptor >= 0 else { throw Failure(description: "mkstemp failed, errno \(errno)") }
@@ -48,7 +48,7 @@
             return path
         }
 
-        static func read(_ path: Swift.String) throws -> Swift.String {
+        static func read(_ path: Swift.String) throws(Failure) -> Swift.String {
             guard let file = fopen(path, "r") else { throw Failure(description: "cannot open \(path), errno \(errno)") }
             defer { fclose(file) }
             var bytes: [UInt8] = []
@@ -70,47 +70,51 @@
             output: Swift.String,
             stdio: Stdio,
             isolated: Bool
-        ) throws -> Exit {
-            var actions = try ISO.`9945`.Kernel.Process.Spawn.Actions()
-            if isolated {
-                guard try actions.isolate() else { throw Failure(description: "descriptor isolation is unsupported here") }
-            }
-            switch stdio {
-            case .inherited:
-                break
-
-            case .redirected, .closedStdin:
-                let path = Array(output.utf8) + [0]
-                for target in [ISO.`9945`.Kernel.Process.Spawn.Actions.Target.stdout, .stderr] {
-                    try path.withUnsafeBufferPointer { buffer in
-                        try unsafe actions.add(open: target, path: buffer.baseAddress!, flags: O_WRONLY | O_APPEND, mode: 0)
-                    }
+        ) throws(Failure) -> Exit {
+            do {
+                var actions = try ISO.`9945`.Kernel.Process.Spawn.Actions()
+                if isolated {
+                    guard try actions.isolate() else { throw Failure(description: "descriptor isolation is unsupported here") }
                 }
-                if case .closedStdin = stdio { try actions.add(close: .stdin) }
+                switch stdio {
+                case .inherited:
+                    break
+
+                case .redirected, .closedStdin:
+                    let path = Array(output.utf8) + [0]
+                    for target in [ISO.`9945`.Kernel.Process.Spawn.Actions.Target.stdout, .stderr] {
+                        try path.withUnsafeBufferPointer { buffer in
+                            try unsafe actions.add(open: target, path: buffer.baseAddress!, flags: O_WRONLY | O_APPEND, mode: 0)
+                        }
+                    }
+                    if case .closedStdin = stdio { try actions.add(close: .stdin) }
+                }
+
+                let vector = arguments.map { strdup($0) }
+                defer { vector.forEach { free($0) } }
+                guard vector.allSatisfy({ $0 != nil }) else { throw Failure(description: "strdup failed") }
+                let argv: [UnsafePointer<CChar>?] = vector.map { UnsafePointer($0) } + [nil]
+                let envp = UnsafeRawPointer(environ).assumingMemoryBound(to: UnsafePointer<CChar>?.self)
+
+                let pid = try argv.withUnsafeBufferPointer { buffer in
+                    try unsafe ISO.`9945`.Kernel.Process.Spawn.spawn(
+                        path: buffer[0]!,
+                        argv: buffer.baseAddress!,
+                        envp: envp,
+                        actions: actions,
+                        isolated: isolated
+                    )
+                }.rawValue
+                guard pid > 0 else { throw Failure(description: "spawn reported success with pid \(pid)") }
+
+                var status: Int32 = 0
+                var reaped: pid_t
+                repeat { reaped = waitpid(pid, &status, 0) } while reaped == -1 && errno == EINTR
+                guard reaped == pid else { throw Failure(description: "waitpid(\(pid)) returned \(reaped), errno \(errno)") }
+                return (status & 0x7f) == 0 ? Exit(normal: true, code: (status >> 8) & 0xff) : Exit(normal: false, code: status & 0x7f)
+            } catch {
+                throw error as? Failure ?? Failure(description: "\(error)")
             }
-
-            let vector = arguments.map { strdup($0) }
-            defer { vector.forEach { free($0) } }
-            guard vector.allSatisfy({ $0 != nil }) else { throw Failure(description: "strdup failed") }
-            let argv: [UnsafePointer<CChar>?] = vector.map { UnsafePointer($0) } + [nil]
-            let envp = UnsafeRawPointer(environ).assumingMemoryBound(to: UnsafePointer<CChar>?.self)
-
-            let pid = try argv.withUnsafeBufferPointer { buffer in
-                try unsafe ISO.`9945`.Kernel.Process.Spawn.spawn(
-                    path: buffer[0]!,
-                    argv: buffer.baseAddress!,
-                    envp: envp,
-                    actions: actions,
-                    isolated: isolated
-                )
-            }.rawValue
-            guard pid > 0 else { throw Failure(description: "spawn reported success with pid \(pid)") }
-
-            var status: Int32 = 0
-            var reaped: pid_t
-            repeat { reaped = waitpid(pid, &status, 0) } while reaped == -1 && errno == EINTR
-            guard reaped == pid else { throw Failure(description: "waitpid(\(pid)) returned \(reaped), errno \(errno)") }
-            return (status & 0x7f) == 0 ? Exit(normal: true, code: (status >> 8) & 0xff) : Exit(normal: false, code: status & 0x7f)
         }
     }
 
