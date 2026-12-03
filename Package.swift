@@ -87,7 +87,7 @@ let package = Package(
                     condition: .when(platforms: [.windows])
                 ),
                 .product(
-                    name: "ISO 9945 Core",
+                    name: "ISO 9945",
                     package: "iso-9945",
                     condition: .when(platforms: [.macOS, .iOS, .tvOS, .watchOS, .visionOS, .linux])
                 ),

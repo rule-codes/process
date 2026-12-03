@@ -1,7 +1,7 @@
 #if canImport(Darwin)
 
     import Darwin
-    @_spi(Syscall) import ISO_9945_Core
+    @_spi(Syscall) import ISO_9945
     @_spi(Syscall) import ISO_9945_Kernel_Process
     import POSIX_Kernel
     import Testing
