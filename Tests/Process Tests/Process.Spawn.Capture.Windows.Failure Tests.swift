@@ -116,7 +116,7 @@
         {
             let waited = Observation()
             var hooks = Process.Spawn.Capture.Hooks()
-            hooks.termination = { _ throws(Process.Error.Kernel) in throw .wait(.win32(5)) }
+            hooks.termination = { _ throws(Windows.`32`.Kernel.Process.Error) in throw .wait(.win32(5)) }
             hooks.waited = { result in waited.result.withLock { $0 = result } }
             let started = ContinuousClock().now
             do throws(Process.Error) {

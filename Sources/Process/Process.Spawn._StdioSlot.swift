@@ -141,7 +141,7 @@
         internal static func _makeActions() throws(Process.Error)
             -> Windows.`32`.Kernel.Process.Spawn.Actions
         {
-            do throws(Process.Error.Kernel) {
+            do throws(Windows.`32`.Kernel.Process.Error) {
                 return try Windows.`32`.Kernel.Process.Spawn.Actions()
             } catch {
                 switch error {
@@ -177,7 +177,7 @@
             into actions: inout Windows.`32`.Kernel.Process.Spawn.Actions,
             slot: _StdioSlot
         ) throws(Process.Error) {
-            do throws(Process.Error.Kernel) {
+            do throws(Windows.`32`.Kernel.Process.Error) {
                 try actions.markHandleInheritable(descriptor)
                 switch slot {
                 case .stdout: actions.setStdout(descriptor)
@@ -222,25 +222,25 @@
 
             var spawnedResult: Windows.`32`.Kernel.Process.Spawn.Result?
 
-            do throws(Process.Error.Kernel) {
+            do throws(Windows.`32`.Kernel.Process.Error) {
 
                 try unsafe executableUnits.withUnsafeBufferPointer {
                     (
                         exePtr: UnsafeBufferPointer<WCHAR>
-                    ) throws(Process.Error.Kernel)
+                    ) throws(Windows.`32`.Kernel.Process.Error)
                     in
                     try unsafe commandLineUnits.withUnsafeMutableBufferPointer {
                         (
                             cmdPtr: inout UnsafeMutableBufferPointer<WCHAR>
-                        ) throws(Process.Error.Kernel) in
+                        ) throws(Windows.`32`.Kernel.Process.Error) in
                         try _withOptionalWideBuffer(cwdUnits) {
                             (
                                 cwdPtr: UnsafePointer<WCHAR>?
-                            ) throws(Process.Error.Kernel) in
+                            ) throws(Windows.`32`.Kernel.Process.Error) in
                             try _withOptionalWideBuffer(envBlock) {
                                 (
                                     envPtr: UnsafePointer<WCHAR>?
-                                ) throws(Process.Error.Kernel) in
+                                ) throws(Windows.`32`.Kernel.Process.Error) in
                                 guard let commandLine = unsafe cmdPtr.baseAddress else {
                                     preconditionFailure("command line buffer is non-empty (NUL-terminated)")
                                 }
@@ -249,7 +249,7 @@
                                         (
                                             job: borrowing Windows.`32`.Kernel.Process.Job
                                         )
-                                            throws(Process.Error.Kernel) in
+                                            throws(Windows.`32`.Kernel.Process.Error) in
                                         spawnedResult = try unsafe Windows.`32`.Kernel.Process.Spawn
                                             .spawn(
                                                 executable: exePtr.baseAddress,
@@ -310,15 +310,15 @@
 
         internal static func _withOptionalWideBuffer<R>(
             _ array: [WCHAR]?,
-            _ body: (UnsafePointer<WCHAR>?) throws(Process.Error.Kernel) -> R
-        ) throws(Process.Error.Kernel) -> R {
+            _ body: (UnsafePointer<WCHAR>?) throws(Windows.`32`.Kernel.Process.Error) -> R
+        ) throws(Windows.`32`.Kernel.Process.Error) -> R {
             guard let array else {
                 return try body(nil)
             }
             return try unsafe array.withUnsafeBufferPointer {
                 (
                     buffer: UnsafeBufferPointer<WCHAR>
-                ) throws(Process.Error.Kernel) -> R
+                ) throws(Windows.`32`.Kernel.Process.Error) -> R
                 in
                 try body(unsafe buffer.baseAddress)
             }
@@ -400,7 +400,7 @@
         @usableFromInline
         internal static func _processErrorFromCode(
             _ code: Error::Error.Code
-        ) -> Process.Error.Kernel {
+        ) -> Windows.`32`.Kernel.Process.Error {
             .create(code)
         }
     }

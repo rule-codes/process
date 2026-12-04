@@ -5,7 +5,7 @@
     extension Process.Spawn.Capture {
         internal struct Hooks: Sendable {
             internal var termination:
-                @Sendable (borrowing Windows.`32`.Kernel.Process.Job) throws(Process.Error.Kernel)
+                @Sendable (borrowing Windows.`32`.Kernel.Process.Job) throws(Windows.`32`.Kernel.Process.Error)
                     -> Void = { try $0.terminate(code: 1) }
             internal var launch:
                 @Sendable (@escaping @Sendable () -> Void) throws(Windows.`32`.Kernel.Thread.Error)
