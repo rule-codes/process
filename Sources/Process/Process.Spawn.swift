@@ -589,7 +589,7 @@ extension Process.Spawn {
     extension Process.Spawn {
         internal static func _armWatchdog(
             pid: ISO.`9945`.Kernel.Process.ID,
-            timeout: Duration?
+            timeout: Swift.Duration?
         ) throws(Process.Error) -> Watchdog {
             guard let timeout else {
                 return Watchdog()
@@ -675,7 +675,7 @@ extension Process.Spawn {
             case .keySet(let code): return code
             }
         }
-        internal static func _durationToPollMilliseconds(_ duration: Duration) -> Int32 {
+        internal static func _durationToPollMilliseconds(_ duration: Swift.Duration) -> Int32 {
             let components = duration.components
             let attosecondsPerMs: Int64 = 1_000_000_000_000_000
             let secondsPart = components.seconds

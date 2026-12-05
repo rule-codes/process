@@ -24,7 +24,7 @@ extension Process.Spawn {
         /// descendants included. On POSIX systems the timeout sends `SIGKILL` to the direct child
         /// only: a descendant that inherited a captured pipe keeps it open, and `run(_:)` returns
         /// only once every holder of the pipe has closed it or exited.
-        public let timeout: Duration?
+        public let timeout: Swift.Duration?
 
         public init(
             executable: Swift.String,
@@ -34,7 +34,7 @@ extension Process.Spawn {
             stdout: Process.Stream = .inherit,
             stderr: Process.Stream = .inherit,
             directory: Path::Path? = nil,
-            timeout: Duration? = nil
+            timeout: Swift.Duration? = nil
         ) {
             self.executable = executable
             self.arguments = arguments
