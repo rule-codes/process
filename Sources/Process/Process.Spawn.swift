@@ -434,13 +434,7 @@ extension Process.Spawn {
                     guard let path = unsafe vectorPtr[0] else {
                         preconditionFailure("spawn vector always contains the executable path")
                     }
-                    return try unsafe ISO.`9945`.Kernel.Process.Spawn.spawn(
-                        path: path,
-                        argv: vectorPtr + 1,
-                        envp: envpPtr,
-                        actions: actions,
-                        isolated: isolated
-                    )
+                    return try unsafe ISO.`9945`.Kernel.Process.Spawn.spawn(path: path, argv: vectorPtr + 1, envp: envpPtr, actions: actions, isolation: isolated ? .isolated : .inherited)
                 }
             } catch {
                 switch error {
