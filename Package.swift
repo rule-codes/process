@@ -22,7 +22,7 @@ let package = Package(
         .package(url: "https://github.com/rule-codes/kernel", branch: "main"),
         .package(url: "https://github.com/rule-codes/posix", branch: "main"),
         .package(url: "https://github.com/rule-codes/windows", branch: "main"),
-        .package(url: "https://github.com/rule-codes/iso-9899", branch: "main"),
+        .package(url: "https://github.com/rule-codes/iso-9899", branch: "main", traits: ["String"]),
         .package(url: "https://github.com/rule-codes/iso-9945", branch: "main"),
     ],
     targets: [
