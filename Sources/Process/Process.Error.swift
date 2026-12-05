@@ -12,9 +12,15 @@ extension Process {
 
         case executableNotFound(Swift.String)
 
-        case spawn(Kernel)
+        #if !os(Windows)
+            case spawn(ISO.`9945`.Kernel.Process.Error)
 
-        case wait(Kernel)
+            case wait(ISO.`9945`.Kernel.Process.Error)
+        #else
+            case spawn(Windows.`32`.Kernel.Process.Error)
+
+            case wait(Windows.`32`.Kernel.Process.Error)
+        #endif
 
         case unrecognizedStatus
 
@@ -28,8 +34,10 @@ extension Process {
 
 extension Process.Error {
     #if !os(Windows)
+        @available(*, deprecated, message: "use ISO.`9945`.Kernel.Process.Error; renamed: cannot name a type spelled with backticks")
         public typealias Kernel = ISO.`9945`.Kernel.Process.Error
     #else
+        @available(*, deprecated, message: "use Windows.`32`.Kernel.Process.Error; renamed: cannot name a type spelled with backticks")
         public typealias Kernel = Windows.`32`.Kernel.Process.Error
     #endif
 }

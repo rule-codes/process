@@ -9,7 +9,7 @@
             private let containment: Mutex<Windows.`32`.Kernel.Process.Job?>
             private let event: Windows.`32`.Kernel.Event
             private let termination:
-                @Sendable (borrowing Windows.`32`.Kernel.Process.Job) throws(Process.Error.Kernel)
+                @Sendable (borrowing Windows.`32`.Kernel.Process.Job) throws(Windows.`32`.Kernel.Process.Error)
                     -> Void
             private let timeout: Duration
             private let state = Mutex<State>(.init())
@@ -19,9 +19,9 @@
                 timeout: Duration,
                 termination:
                     @escaping @Sendable (borrowing Windows.`32`.Kernel.Process.Job)
-                    throws(Process.Error.Kernel) -> Void = { (job: borrowing Windows.`32`.Kernel.Process.Job) throws(Process.Error.Kernel) in try job.terminate(code: 1) }
+                    throws(Windows.`32`.Kernel.Process.Error) -> Void = { (job: borrowing Windows.`32`.Kernel.Process.Job) throws(Windows.`32`.Kernel.Process.Error) in try job.terminate(code: 1) }
             ) throws(Process.Error) {
-                do throws(Process.Error.Kernel) {
+                do throws(Windows.`32`.Kernel.Process.Error) {
                     let job = try Windows.`32`.Kernel.Process.Job()
                     try job.limit(.killOnClose)
                     self.containment = Mutex(consume job)
@@ -80,12 +80,12 @@
             join()
             switch state.withLock({ $0.outcome }) {
             case .complete:
-                do throws(Process.Error.Kernel) {
+                do throws(Windows.`32`.Kernel.Process.Error) {
                     try job {
                         (
                             job: borrowing Windows.`32`.Kernel.Process.Job
                         )
-                            throws(Process.Error.Kernel) in
+                            throws(Windows.`32`.Kernel.Process.Error) in
                         try job.limit([])
                     }
                 } catch {
@@ -153,14 +153,14 @@
         }
 
         internal func job<Result: ~Copyable>(
-            _ body: (borrowing Windows.`32`.Kernel.Process.Job) throws(Process.Error.Kernel) ->
+            _ body: (borrowing Windows.`32`.Kernel.Process.Job) throws(Windows.`32`.Kernel.Process.Error) ->
                 Result
-        ) throws(Process.Error.Kernel) -> Result {
+        ) throws(Windows.`32`.Kernel.Process.Error) -> Result {
             try containment.withLock {
                 (
                     job: inout Windows.`32`.Kernel.Process.Job?
                 )
-                    throws(Process.Error.Kernel) -> Result in
+                    throws(Windows.`32`.Kernel.Process.Error) -> Result in
                 switch job {
                 case .some(let job): return try body(job)
                 case .none: throw .create(.win32(6))
@@ -177,7 +177,7 @@
                 let failure: Process.Error?
                 switch job {
                 case .some(let owned):
-                    do throws(Process.Error.Kernel) {
+                    do throws(Windows.`32`.Kernel.Process.Error) {
                         try termination(owned)
                         failure = nil
                     } catch {
@@ -214,7 +214,7 @@
             watcher?.join()
         }
 
-        private static func failure(_ error: Process.Error.Kernel) -> Process.Error {
+        private static func failure(_ error: Windows.`32`.Kernel.Process.Error) -> Process.Error {
             switch error {
             case .create(let code), .wait(let code): return .capture(code)
             case .platform(let failure): return .capture(failure.code)
