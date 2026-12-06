@@ -25,10 +25,10 @@
             var chunk = [UInt8](repeating: 0, count: Int(limit))
             do throws(ISO.`9945`.Kernel.IO.Read.Error) {
                 let count = try chunk.withUnsafeMutableBufferPointer {
-                    (raw: inout UnsafeMutableBufferPointer<UInt8>) throws(ISO.`9945`.Kernel.IO.Read.Error) -> Int in
+                    (raw: inout UnsafeMutableBufferPointer<UInt8>) throws(ISO.`9945`.Kernel.IO.Read.Error) -> Cardinal in
                     try unsafe POSIX.Kernel.IO.Read.read(descriptor, into: UnsafeMutableRawBufferPointer(raw))
                 }
-                chunk.removeLast(chunk.count - count)
+                chunk.removeLast(chunk.count - Int(clamping: count))
                 return chunk
             } catch {
                 throw .capture(error.code)

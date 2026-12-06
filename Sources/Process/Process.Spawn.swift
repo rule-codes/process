@@ -483,7 +483,7 @@ extension Process.Spawn {
                         raw: inout UnsafeMutableBufferPointer<UInt8>
                     ) throws(ISO.`9945`.Kernel.IO.Read.Error) -> Int in
                     let bytes = UnsafeMutableRawBufferPointer(raw)
-                    return try unsafe POSIX.Kernel.IO.Read.read(descriptor, into: bytes)
+                    return try unsafe Int(clamping: POSIX.Kernel.IO.Read.read(descriptor, into: bytes))
                 }
                 if n == 0 { break }
                 buffer.append(contentsOf: chunk.prefix(n))
@@ -541,9 +541,11 @@ extension Process.Spawn {
                                 raw: inout UnsafeMutableBufferPointer<UInt8>
                             ) throws(ISO.`9945`.Kernel.IO.Read.Error) -> Int in
                             let bytes = UnsafeMutableRawBufferPointer(raw)
-                            return try unsafe POSIX.Kernel.IO.Read.read(
-                                stdoutDescriptor,
-                                into: bytes
+                            return try unsafe Int(
+                                clamping: POSIX.Kernel.IO.Read.read(
+                                    stdoutDescriptor,
+                                    into: bytes
+                                )
                             )
                         }
                     } catch {
@@ -564,9 +566,11 @@ extension Process.Spawn {
                                 raw: inout UnsafeMutableBufferPointer<UInt8>
                             ) throws(ISO.`9945`.Kernel.IO.Read.Error) -> Int in
                             let bytes = UnsafeMutableRawBufferPointer(raw)
-                            return try unsafe POSIX.Kernel.IO.Read.read(
-                                stderrDescriptor,
-                                into: bytes
+                            return try unsafe Int(
+                                clamping: POSIX.Kernel.IO.Read.read(
+                                    stderrDescriptor,
+                                    into: bytes
+                                )
                             )
                         }
                     } catch {
@@ -637,7 +641,7 @@ extension Process.Spawn {
             var ready = 0
             polling: while true {
                 do throws(Error::Error) {
-                    ready = try POSIX.Kernel.Poll.poll(&entries, timeout: timeoutMilliseconds)
+                    ready = try Int(clamping: POSIX.Kernel.Poll.poll(&entries, timeout: timeoutMilliseconds))
                     break polling
                 } catch {
                     if !error.code.isInterrupted { return }
