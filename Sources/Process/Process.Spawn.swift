@@ -520,8 +520,12 @@ extension Process.Spawn {
                     )
                 )
 
-                if stdoutDone { (entries[0].descriptor = -1) }
-                if stderrDone { (entries[1].descriptor = -1) }
+                if stdoutDone {
+                    entries[0].descriptor = -1
+                }
+                if stderrDone {
+                    entries[1].descriptor = -1
+                }
 
                 do throws(Error::Error) {
                     _ = try POSIX.Kernel.Poll.poll(&entries, timeout: -1)

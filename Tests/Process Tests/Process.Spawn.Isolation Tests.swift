@@ -91,7 +91,7 @@
                 }
 
                 let vector = unsafe arguments.map { unsafe strdup($0) }
-                defer { unsafe vector.forEach { unsafe free($0) } }
+                defer { for unsafe pointer in unsafe vector { unsafe free(pointer) } }
                 guard unsafe vector.allSatisfy({ unsafe $0 != nil }) else { throw Failure(description: "strdup failed") }
                 let argv: [UnsafePointer<CChar>?] = unsafe vector.map { unsafe UnsafePointer($0) } + [nil]
                 let envp = unsafe UnsafeRawPointer(environ).assumingMemoryBound(to: UnsafePointer<CChar>?.self)
