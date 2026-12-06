@@ -31,11 +31,6 @@ let package = Package(
             dependencies: [
                 .product(name: "Kernel", package: "kernel"),
                 .product(name: "Path", package: "path"),
-                .product(
-                    name: "POSIX Kernel",
-                    package: "posix",
-                    condition: .when(platforms: [.macOS, .iOS, .tvOS, .watchOS, .visionOS, .linux])
-                ),
 
                 .product(
                     name: "POSIX Kernel File",
@@ -97,7 +92,7 @@ let package = Package(
                     condition: .when(platforms: [.macOS, .iOS, .tvOS, .watchOS, .visionOS, .linux])
                 ),
                 .product(
-                    name: "POSIX Kernel",
+                    name: "POSIX Kernel File",
                     package: "posix",
                     condition: .when(platforms: [.macOS, .iOS, .tvOS, .watchOS, .visionOS, .linux])
                 ),

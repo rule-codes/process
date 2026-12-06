@@ -3,7 +3,7 @@
     import Darwin
     @_spi(Syscall) import ISO_9945
     @_spi(Syscall) import ISO_9945_Kernel_Process
-    import POSIX_Kernel
+    import POSIX_Kernel_File
     import Testing
     @testable import Process
 
