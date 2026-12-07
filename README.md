@@ -11,3 +11,4 @@ Use this package when your Swift program needs to run another program and wait f
 - A nil `environment` passes on the current process's environment. On POSIX, entries that aren't valid UTF-8 are left out. A dictionary replaces the environment completely.
 - On macOS a child does not inherit the parent's other open file descriptors, only its standard streams.
 - On Windows each argument is quoted for the command line: an argument that is empty or contains whitespace or a quote is put in quotes, embedded quotes are escaped, and backslashes are doubled only where they come right before a quote, including the closing one.
+- With the trait `Interface`, `Process.Running` in the product `Process Interface` is running a program as a contract with one operation. `Process.Running.spawn` answers it with `Process.Spawn.run(_:)`, so every law above holds for it. A value you build yourself answers without starting a program. The call blocks its thread until the program has ended.

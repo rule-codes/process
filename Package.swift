@@ -12,7 +12,11 @@ let package = Package(
         .visionOS(.v27),
     ],
     products: [
-        .library(name: "Process", targets: ["Process"])
+        .library(name: "Process", targets: ["Process"]),
+        .library(name: "Process Interface", targets: ["Process Interface"]),
+    ],
+    traits: [
+        .trait(name: "Interface", description: "Process Interface: running a program as a contract, answered by a spawn or by a value a test made")
     ],
     dependencies: [
         .package(
@@ -24,6 +28,7 @@ let package = Package(
         .package(url: "https://github.com/rule-codes/windows", branch: "main"),
         .package(url: "https://github.com/rule-codes/iso-9899", branch: "main", traits: ["String"]),
         .package(url: "https://github.com/rule-codes/iso-9945", branch: "main"),
+        .package(url: "https://github.com/rule-codes/interface", branch: "main"),
     ],
     targets: [
         .target(
@@ -66,10 +71,18 @@ let package = Package(
             ],
             path: "Sources/Process"
         ),
+        .target(
+            name: "Process Interface",
+            dependencies: [
+                .target(name: "Process"),
+                .product(name: "Interface", package: "interface"),
+            ]
+        ),
         .testTarget(
             name: "Process Tests",
             dependencies: [
                 .target(name: "Process"),
+                .target(name: "Process Interface"),
                 .product(name: "Path", package: "path"),
                 .product(
                     name: "Windows Kernel Process",
