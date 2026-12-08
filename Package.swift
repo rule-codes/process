@@ -16,7 +16,8 @@ let package = Package(
         .library(name: "Process Interface", targets: ["Process Interface"]),
     ],
     traits: [
-        .trait(name: "Interface", description: "Process Interface: running a program as a contract, answered by a spawn or by a value a test made")
+        .trait(name: "Interface", description: "Process Interface: running a program as a contract, answered by a spawn or by a value a test made"),
+        .trait(name: "IO", description: "Waiting for a process without a thread, on the shared event actor of IO Kernel"),
     ],
     dependencies: [
         .package(
@@ -29,6 +30,7 @@ let package = Package(
         .package(url: "https://github.com/rule-codes/iso-9899", branch: "main", traits: ["String"]),
         .package(url: "https://github.com/rule-codes/iso-9945", branch: "main"),
         .package(url: "https://github.com/rule-codes/interface", branch: "main"),
+        .package(url: "https://github.com/rule-codes/io-kernel", branch: "main"),
     ],
     targets: [
         .target(
@@ -68,6 +70,9 @@ let package = Package(
                     condition: .when(platforms: [.windows])
                 ),
                 .product(name: "ISO 9899 String", package: "iso-9899"),
+                // Unconditional until SwiftPM resolves mixed trait requests (rule-codes/toolchain-issues#1);
+                // the code stays behind #if IO.
+                .product(name: "IO Kernel", package: "io-kernel"),
             ],
             path: "Sources/Process"
         ),

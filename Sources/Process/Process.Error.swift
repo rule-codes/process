@@ -1,5 +1,8 @@
 #if !os(Windows)
     internal import Kernel
+    #if IO
+        public import IO_Kernel
+    #endif
 #else
     internal import Windows_Kernel_Process
 #endif
@@ -29,6 +32,11 @@ extension Process {
         case streamPolicyUnsupported
 
         case platformUnsupported
+
+        #if IO && !os(Windows)
+            /// Waiting for the exit on the shared event actor failed or was cancelled.
+            case events(Kernel::Kernel.Event.Failure)
+        #endif
     }
 }
 
