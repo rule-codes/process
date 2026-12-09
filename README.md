@@ -1,6 +1,6 @@
 # process
 
-Use this package when your Swift program needs to run another program and wait for it, optionally capturing what it prints or giving it a time limit, on macOS, Linux and Windows alike. Start from `Process.Spawn.run(_:)` with a `Process.Spawn.Configuration`. Use `Process.Spawn.spawn(_:)` when you want the `Process.Handle` and wait for it later yourself. For the raw spawn calls of one platform, use swift-posix or swift-windows.
+Use this package when your Swift program needs to run another program and wait for it, optionally capturing what it prints or giving it a time limit, on macOS, Linux and Windows alike. Start from `Process.Spawn.run(_:)` with a `Process.Spawn.Configuration`. Use `Process.Spawn.spawn(_:)` when you want the `Process.Handle` and wait for it later yourself. For the raw spawn calls of one platform, use posix or windows.
 
 ## Laws
 
