@@ -37,7 +37,7 @@
                 self.descriptor = consume descriptor
             } catch {
                 switch error {
-                case .create(let failure), .index(let failure): throw .capture(failure.code)
+                case .create(let failure), .index(let failure), .join(let failure): throw .capture(failure.code)
                 }
             }
         }
@@ -80,7 +80,11 @@
         private mutating func join() {
             let reader = self.reader
             self.reader = nil
-            reader?.join()
+            do throws(Microsoft.Windows.`32`.Kernel.Thread.Error) {
+                try reader?.join()
+            } catch {
+
+            }
             descriptor = nil
         }
     }

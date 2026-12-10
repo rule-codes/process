@@ -107,13 +107,17 @@
                 }
             } catch {
                 switch error {
-                case .create(let err), .index(let err):
+                case .create(let err), .index(let err), .join(let err):
                     throw .capture(err.code)
                 }
             }
 
             let stdoutResult = _drainRawHandle(stdoutRead._rawValue)
-            drainThread.join()
+            do throws(Microsoft.Windows.`32`.Kernel.Thread.Error) {
+                try drainThread.join()
+            } catch {
+
+            }
             _ = consume stdoutRead
             _ = consume stderrRead
 

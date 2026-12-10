@@ -57,7 +57,7 @@
                 thread.withLock { $0 = watcher }
             } catch {
                 switch error {
-                case .create(let failure), .index(let failure): throw .capture(failure.code)
+                case .create(let failure), .index(let failure), .join(let failure): throw .capture(failure.code)
                 }
             }
         }
@@ -213,7 +213,11 @@
                 $0 = nil
                 return watcher
             }
-            watcher?.join()
+            do throws(Microsoft.Windows.`32`.Kernel.Thread.Error) {
+                try watcher?.join()
+            } catch {
+
+            }
         }
 
         private static func failure(_ error: Microsoft.Windows.`32`.Kernel.Process.Error) -> Process.Error {
