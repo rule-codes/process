@@ -3,11 +3,13 @@ internal import ISO_9899_String
 #if !os(Windows)
     internal import Path
     internal import Kernel
+#else
+    internal import Windows_Kernel_Process
 #endif
 
 extension Process {
 
-    public enum Spawn: Sendable {}
+    @frozen public enum Spawn: Sendable {}
 }
 
 extension Process.Spawn {
@@ -25,9 +27,9 @@ extension Process.Spawn {
             return Process.Handle(id: pid)
         #else
 
-            let actions: Windows.`32`.Kernel.Process.Spawn.Actions
-            do throws(Windows.`32`.Kernel.Process.Error) {
-                actions = try Windows.`32`.Kernel.Process.Spawn.Actions()
+            let actions: Microsoft.Windows.`32`.Kernel.Process.Spawn.Actions
+            do throws(Microsoft.Windows.`32`.Kernel.Process.Error) {
+                actions = try Microsoft.Windows.`32`.Kernel.Process.Spawn.Actions()
             } catch {
                 switch error {
                 case .create(let code), .wait(let code):

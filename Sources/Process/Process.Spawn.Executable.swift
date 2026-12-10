@@ -1,6 +1,6 @@
 extension Process.Spawn {
 
-    public enum Executable: Sendable {}
+    @frozen public enum Executable: Sendable {}
 }
 
 extension Process.Spawn.Executable {
@@ -161,7 +161,7 @@ extension Process.Spawn.Executable {
             return unsafe units.withUnsafeBufferPointer {
                 (buffer: UnsafeBufferPointer<WCHAR>) -> Bool in
                 guard let base = unsafe buffer.baseAddress else { return false }
-                guard let attributes = unsafe Windows.`32`.Kernel.File.getAttributes(path: base)
+                guard let attributes = unsafe Microsoft.Windows.`32`.Kernel.File.getAttributes(path: base)
                 else {
                     return false
                 }

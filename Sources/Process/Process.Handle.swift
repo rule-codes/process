@@ -9,14 +9,14 @@
 
 extension Process {
 
-    public struct Handle: ~Copyable, Sendable {
+    @frozen public struct Handle: ~Copyable, Sendable {
         #if !os(Windows)
 
             public let id: ISO.`9945`.Kernel.Process.ID
         #else
 
             @usableFromInline
-            internal var _spawnResult: Windows.`32`.Kernel.Process.Spawn.Result
+            internal var _spawnResult: Microsoft.Windows.`32`.Kernel.Process.Spawn.Result
 
             public let id: UInt32
         #endif
@@ -29,7 +29,7 @@ extension Process {
         #else
 
             @usableFromInline
-            internal init(processInfo: consuming Windows.`32`.Kernel.Process.Spawn.Result) {
+            internal init(processInfo: consuming Microsoft.Windows.`32`.Kernel.Process.Spawn.Result) {
 
                 self.id = processInfo.processID
                 self._spawnResult = consume processInfo

@@ -6,30 +6,32 @@
     extension Process.Spawn {
         @usableFromInline
         internal final class Deadline: Sendable {
-            private let containment: Mutex<Windows.`32`.Kernel.Process.Job?>
-            private let event: Windows.`32`.Kernel.Event
+            private let containment: Mutex<Microsoft.Windows.`32`.Kernel.Process.Job?>
+            private let event: Microsoft.Windows.`32`.Kernel.Event
             private let termination:
-                @Sendable (borrowing Windows.`32`.Kernel.Process.Job) throws(Windows.`32`.Kernel.Process.Error)
+                @Sendable (borrowing Microsoft.Windows.`32`.Kernel.Process.Job) throws(Microsoft.Windows.`32`.Kernel.Process.Error)
                     -> Void
             private let timeout: Duration
             private let state = Mutex<State>(.init())
-            private let thread = Mutex<Windows.`32`.Kernel.Thread.Handle?>(nil)
+            private let thread = Mutex<Microsoft.Windows.`32`.Kernel.Thread.Handle?>(nil)
 
             internal init(
                 timeout: Duration,
                 termination:
-                    @escaping @Sendable (borrowing Windows.`32`.Kernel.Process.Job)
-                    throws(Windows.`32`.Kernel.Process.Error) -> Void = { (job: borrowing Windows.`32`.Kernel.Process.Job) throws(Windows.`32`.Kernel.Process.Error) in try job.terminate(code: 1) }
+                    @escaping @Sendable (borrowing Microsoft.Windows.`32`.Kernel.Process.Job)
+                    throws(Microsoft.Windows.`32`.Kernel.Process.Error) -> Void = { (job: borrowing Microsoft.Windows.`32`.Kernel.Process.Job) throws(Microsoft.Windows.`32`.Kernel.Process.Error) in
+                        try job.terminate(code: 1)
+                    }
             ) throws(Process.Error) {
-                do throws(Windows.`32`.Kernel.Process.Error) {
-                    let job = try Windows.`32`.Kernel.Process.Job()
+                do throws(Microsoft.Windows.`32`.Kernel.Process.Error) {
+                    let job = try Microsoft.Windows.`32`.Kernel.Process.Job()
                     try job.limit(.killOnClose)
                     self.containment = Mutex(consume job)
                 } catch {
                     throw Self.failure(error)
                 }
-                do throws(Windows.`32`.Kernel.Event.Error) {
-                    self.event = try Windows.`32`.Kernel.Event()
+                do throws(Microsoft.Windows.`32`.Kernel.Event.Error) {
+                    self.event = try Microsoft.Windows.`32`.Kernel.Event()
                 } catch {
                     switch error {
                     case .platform(let code): throw .capture(code)
@@ -47,8 +49,8 @@
             before: @escaping @Sendable () -> Void = {}
         ) throws(Process.Error) {
             state.withLock { $0.started = started }
-            do throws(Windows.`32`.Kernel.Thread.Error) {
-                let watcher = try Windows.`32`.Kernel.Thread.create { [self] in
+            do throws(Microsoft.Windows.`32`.Kernel.Thread.Error) {
+                let watcher = try Microsoft.Windows.`32`.Kernel.Thread.create { [self] in
                     before()
                     watch(since: started)
                 }
@@ -80,12 +82,12 @@
             join()
             switch state.withLock({ $0.outcome }) {
             case .complete:
-                do throws(Windows.`32`.Kernel.Process.Error) {
+                do throws(Microsoft.Windows.`32`.Kernel.Process.Error) {
                     try job {
                         (
-                            job: borrowing Windows.`32`.Kernel.Process.Job
+                            job: borrowing Microsoft.Windows.`32`.Kernel.Process.Job
                         )
-                            throws(Windows.`32`.Kernel.Process.Error) in
+                            throws(Microsoft.Windows.`32`.Kernel.Process.Error) in
                         try job.limit([])
                     }
                 } catch {
@@ -127,7 +129,7 @@
             }
             while true {
                 let remaining = timeout - started.duration(to: ContinuousClock().now)
-                do throws(Windows.`32`.Kernel.Event.Error) {
+                do throws(Microsoft.Windows.`32`.Kernel.Event.Error) {
                     if try event.wait(timeout: Self.milliseconds(remaining)) { return }
                 } catch {
                     switch error {
@@ -153,14 +155,14 @@
         }
 
         internal func job<Result: ~Copyable>(
-            _ body: (borrowing Windows.`32`.Kernel.Process.Job) throws(Windows.`32`.Kernel.Process.Error) ->
+            _ body: (borrowing Microsoft.Windows.`32`.Kernel.Process.Job) throws(Microsoft.Windows.`32`.Kernel.Process.Error) ->
                 Result
-        ) throws(Windows.`32`.Kernel.Process.Error) -> Result {
+        ) throws(Microsoft.Windows.`32`.Kernel.Process.Error) -> Result {
             try containment.withLock {
                 (
-                    job: inout Windows.`32`.Kernel.Process.Job?
+                    job: inout Microsoft.Windows.`32`.Kernel.Process.Job?
                 )
-                    throws(Windows.`32`.Kernel.Process.Error) -> Result in
+                    throws(Microsoft.Windows.`32`.Kernel.Process.Error) -> Result in
                 switch job {
                 case .some(let job): return try body(job)
                 case .none: throw .create(.win32(6))
@@ -171,13 +173,13 @@
         private func terminate() {
             let failure = containment.withLock {
                 (
-                    job: inout Windows.`32`.Kernel.Process.Job?
+                    job: inout Microsoft.Windows.`32`.Kernel.Process.Job?
                 )
                     -> Process.Error? in
                 let failure: Process.Error?
                 switch job {
                 case .some(let owned):
-                    do throws(Windows.`32`.Kernel.Process.Error) {
+                    do throws(Microsoft.Windows.`32`.Kernel.Process.Error) {
                         try termination(owned)
                         failure = nil
                     } catch {
@@ -196,7 +198,7 @@
         }
 
         private func wake() throws(Process.Error) {
-            do throws(Windows.`32`.Kernel.Event.Error) {
+            do throws(Microsoft.Windows.`32`.Kernel.Event.Error) {
                 try event.signal()
             } catch {
                 switch error {
@@ -214,7 +216,7 @@
             watcher?.join()
         }
 
-        private static func failure(_ error: Windows.`32`.Kernel.Process.Error) -> Process.Error {
+        private static func failure(_ error: Microsoft.Windows.`32`.Kernel.Process.Error) -> Process.Error {
             switch error {
             case .create(let code), .wait(let code): return .capture(code)
             case .platform(let failure): return .capture(failure.code)

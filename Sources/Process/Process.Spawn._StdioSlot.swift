@@ -100,9 +100,9 @@
 
             let stderrDrain = _Drain()
             let stderrRaw = stderrRead._rawValue
-            let drainThread: Windows.`32`.Kernel.Thread.Handle
-            do throws(Windows.`32`.Kernel.Thread.Error) {
-                drainThread = try Windows.`32`.Kernel.Thread.create {
+            let drainThread: Microsoft.Windows.`32`.Kernel.Thread.Handle
+            do throws(Microsoft.Windows.`32`.Kernel.Thread.Error) {
+                drainThread = try Microsoft.Windows.`32`.Kernel.Thread.create {
                     stderrDrain.result = Process.Spawn._drainRawHandle(stderrRaw)
                 }
             } catch {
@@ -139,10 +139,10 @@
     extension Process.Spawn {
         @usableFromInline
         internal static func _makeActions() throws(Process.Error)
-            -> Windows.`32`.Kernel.Process.Spawn.Actions
+            -> Microsoft.Windows.`32`.Kernel.Process.Spawn.Actions
         {
-            do throws(Windows.`32`.Kernel.Process.Error) {
-                return try Windows.`32`.Kernel.Process.Spawn.Actions()
+            do throws(Microsoft.Windows.`32`.Kernel.Process.Error) {
+                return try Microsoft.Windows.`32`.Kernel.Process.Spawn.Actions()
             } catch {
                 switch error {
                 case .create(let code), .wait(let code):
@@ -156,10 +156,10 @@
 
         @usableFromInline
         internal static func _makePipe() throws(Process.Error)
-            -> Windows.`32`.Kernel.Pipe.Descriptors
+            -> Microsoft.Windows.`32`.Kernel.Pipe.Descriptors
         {
-            do throws(Windows.`32`.Kernel.Pipe.Error) {
-                return try Windows.`32`.Kernel.Pipe.pipe()
+            do throws(Microsoft.Windows.`32`.Kernel.Pipe.Error) {
+                return try Microsoft.Windows.`32`.Kernel.Pipe.pipe()
             } catch {
                 switch error {
                 case .handle(let e):
@@ -173,11 +173,11 @@
 
         @usableFromInline
         internal static func _wireChildHandle(
-            _ descriptor: borrowing Windows.`32`.Kernel.Descriptor,
-            into actions: inout Windows.`32`.Kernel.Process.Spawn.Actions,
+            _ descriptor: borrowing Microsoft.Windows.`32`.Kernel.Descriptor,
+            into actions: inout Microsoft.Windows.`32`.Kernel.Process.Spawn.Actions,
             slot: _StdioSlot
         ) throws(Process.Error) {
-            do throws(Windows.`32`.Kernel.Process.Error) {
+            do throws(Microsoft.Windows.`32`.Kernel.Process.Error) {
                 try actions.markHandleInheritable(descriptor)
                 switch slot {
                 case .stdout: actions.setStdout(descriptor)
@@ -197,9 +197,9 @@
         @usableFromInline
         internal static func _spawnWithActions(
             _ configuration: Configuration,
-            actions: borrowing Windows.`32`.Kernel.Process.Spawn.Actions,
+            actions: borrowing Microsoft.Windows.`32`.Kernel.Process.Spawn.Actions,
             deadline: Deadline? = nil
-        ) throws(Process.Error) -> Windows.`32`.Kernel.Process.Spawn.Result {
+        ) throws(Process.Error) -> Microsoft.Windows.`32`.Kernel.Process.Spawn.Result {
 
             var commandLineString = _quoteWindowsCommandLineArgument(configuration.executable)
             for arg in configuration.arguments {
@@ -220,37 +220,37 @@
             var executableUnits = Array(resolvedExecutable.utf16)
             executableUnits.append(0)
 
-            var spawnedResult: Windows.`32`.Kernel.Process.Spawn.Result?
+            var spawnedResult: Microsoft.Windows.`32`.Kernel.Process.Spawn.Result?
 
-            do throws(Windows.`32`.Kernel.Process.Error) {
+            do throws(Microsoft.Windows.`32`.Kernel.Process.Error) {
 
                 try unsafe executableUnits.withUnsafeBufferPointer {
                     (
                         exePtr: UnsafeBufferPointer<WCHAR>
-                    ) throws(Windows.`32`.Kernel.Process.Error)
+                    ) throws(Microsoft.Windows.`32`.Kernel.Process.Error)
                     in
                     try unsafe commandLineUnits.withUnsafeMutableBufferPointer {
                         (
                             cmdPtr: inout UnsafeMutableBufferPointer<WCHAR>
-                        ) throws(Windows.`32`.Kernel.Process.Error) in
+                        ) throws(Microsoft.Windows.`32`.Kernel.Process.Error) in
                         try _withOptionalWideBuffer(cwdUnits) {
                             (
                                 cwdPtr: UnsafePointer<WCHAR>?
-                            ) throws(Windows.`32`.Kernel.Process.Error) in
+                            ) throws(Microsoft.Windows.`32`.Kernel.Process.Error) in
                             try _withOptionalWideBuffer(envBlock) {
                                 (
                                     envPtr: UnsafePointer<WCHAR>?
-                                ) throws(Windows.`32`.Kernel.Process.Error) in
+                                ) throws(Microsoft.Windows.`32`.Kernel.Process.Error) in
                                 guard let commandLine = unsafe cmdPtr.baseAddress else {
                                     preconditionFailure("command line buffer is non-empty (NUL-terminated)")
                                 }
                                 if let deadline {
                                     try deadline.job {
                                         (
-                                            job: borrowing Windows.`32`.Kernel.Process.Job
+                                            job: borrowing Microsoft.Windows.`32`.Kernel.Process.Job
                                         )
-                                            throws(Windows.`32`.Kernel.Process.Error) in
-                                        spawnedResult = try unsafe Windows.`32`.Kernel.Process.Spawn
+                                            throws(Microsoft.Windows.`32`.Kernel.Process.Error) in
+                                        spawnedResult = try unsafe Microsoft.Windows.`32`.Kernel.Process.Spawn
                                             .spawn(
                                                 executable: exePtr.baseAddress,
                                                 commandLine: commandLine,
@@ -263,7 +263,7 @@
                                             )
                                     }
                                 } else {
-                                    spawnedResult = try unsafe Windows.`32`.Kernel.Process.Spawn
+                                    spawnedResult = try unsafe Microsoft.Windows.`32`.Kernel.Process.Spawn
                                         .spawn(
                                             executable: exePtr.baseAddress,
                                             commandLine: commandLine,
@@ -291,7 +291,7 @@
             guard let result = consume spawnedResult else {
 
                 preconditionFailure(
-                    "Windows.`32`.Kernel.Process.Spawn.spawn produced neither a result nor a thrown error"
+                    "Microsoft.Windows.`32`.Kernel.Process.Spawn.spawn produced neither a result nor a thrown error"
                 )
             }
             do throws(Process.Error) {
@@ -310,15 +310,15 @@
 
         internal static func _withOptionalWideBuffer<R>(
             _ array: [WCHAR]?,
-            _ body: (UnsafePointer<WCHAR>?) throws(Windows.`32`.Kernel.Process.Error) -> R
-        ) throws(Windows.`32`.Kernel.Process.Error) -> R {
+            _ body: (UnsafePointer<WCHAR>?) throws(Microsoft.Windows.`32`.Kernel.Process.Error) -> R
+        ) throws(Microsoft.Windows.`32`.Kernel.Process.Error) -> R {
             guard let array else {
                 return try body(nil)
             }
             return try unsafe array.withUnsafeBufferPointer {
                 (
                     buffer: UnsafeBufferPointer<WCHAR>
-                ) throws(Windows.`32`.Kernel.Process.Error) -> R
+                ) throws(Microsoft.Windows.`32`.Kernel.Process.Error) -> R
                 in
                 try body(unsafe buffer.baseAddress)
             }
@@ -326,8 +326,8 @@
 
         @usableFromInline
         internal static func _closeWriteEnd(
-            _ pipe: consuming Windows.`32`.Kernel.Pipe.Descriptors
-        ) throws(Process.Error) -> Windows.`32`.Kernel.Descriptor {
+            _ pipe: consuming Microsoft.Windows.`32`.Kernel.Pipe.Descriptors
+        ) throws(Process.Error) -> Microsoft.Windows.`32`.Kernel.Descriptor {
 
             let pair = consume pipe.underlying
             let read = pair.first
@@ -338,7 +338,7 @@
 
         @usableFromInline
         internal static func _drainBytes(
-            _ descriptor: consuming Windows.`32`.Kernel.Descriptor
+            _ descriptor: consuming Microsoft.Windows.`32`.Kernel.Descriptor
         ) throws(Process.Error) -> [UInt8] {
             let drained = _drainRawHandle(descriptor._rawValue)
             _ = consume descriptor
@@ -400,7 +400,7 @@
         @usableFromInline
         internal static func _processErrorFromCode(
             _ code: Error::Error.Code
-        ) -> Windows.`32`.Kernel.Process.Error {
+        ) -> Microsoft.Windows.`32`.Kernel.Process.Error {
             .create(code)
         }
     }
