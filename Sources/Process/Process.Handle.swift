@@ -64,7 +64,7 @@ extension Process.Handle {
                 bitPattern: self._spawnResult.processHandle._rawValue
             )
 
-            guard let processHandle else {
+            guard let processHandle = unsafe processHandle else {
                 throw .unrecognizedStatus
             }
 

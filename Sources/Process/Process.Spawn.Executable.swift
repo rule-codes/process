@@ -158,9 +158,9 @@ extension Process.Spawn.Executable {
         internal static func _isExecutableFile(_ candidate: Swift.String) -> Bool {
             var units: [WCHAR] = Array(candidate.utf16)
             units.append(0)
-            return unsafe units.withUnsafeBufferPointer {
+            return units.withUnsafeBufferPointer {
                 (buffer: UnsafeBufferPointer<WCHAR>) -> Bool in
-                guard let base = unsafe buffer.baseAddress else { return false }
+                guard let base = buffer.baseAddress else { return false }
                 guard let attributes = unsafe Microsoft.Windows.`32`.Kernel.File.getAttributes(path: base)
                 else {
                     return false

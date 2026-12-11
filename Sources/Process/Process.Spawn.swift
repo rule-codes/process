@@ -115,15 +115,19 @@ extension Process.Spawn {
             var iterator = Kernel.Environment.entries()
         #endif
         while let entry = iterator.next() {
-            let name: Swift.String
-            let value: Swift.String
-            do throws(UTF8.ValidationError) {
-                name = try Swift.String(entry.name)
-                value = try Swift.String(entry.value)
-            } catch {
-                continue
-            }
-            result.append("\(name)=\(value)")
+            #if os(Windows)
+                result.append("\(Swift.String(entry.name))=\(Swift.String(entry.value))")
+            #else
+                let name: Swift.String
+                let value: Swift.String
+                do throws(UTF8.ValidationError) {
+                    name = try Swift.String(entry.name)
+                    value = try Swift.String(entry.value)
+                } catch {
+                    continue
+                }
+                result.append("\(name)=\(value)")
+            #endif
         }
         return result
     }
@@ -133,7 +137,7 @@ extension Process.Spawn {
     extension Process.Spawn {
         internal static func capture(
             _ configuration: Configuration,
-            timeout: Duration,
+            timeout: Swift.Duration,
             hooks: Capture.Hooks = .init()
         ) throws(Process.Error) -> Process.Output {
             switch (configuration.stdout, configuration.stderr) {

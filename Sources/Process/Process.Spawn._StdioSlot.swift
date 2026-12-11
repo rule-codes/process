@@ -166,7 +166,7 @@
                 return try Microsoft.Windows.`32`.Kernel.Pipe.pipe()
             } catch {
                 switch error {
-                case .handle(let e):
+                case .handle:
                     throw .capture(.win32(UInt32(ERROR_INVALID_HANDLE)))
 
                 case .platform(let e):
@@ -228,24 +228,24 @@
 
             do throws(Microsoft.Windows.`32`.Kernel.Process.Error) {
 
-                try unsafe executableUnits.withUnsafeBufferPointer {
+                try executableUnits.withUnsafeBufferPointer {
                     (
                         exePtr: UnsafeBufferPointer<WCHAR>
                     ) throws(Microsoft.Windows.`32`.Kernel.Process.Error)
                     in
-                    try unsafe commandLineUnits.withUnsafeMutableBufferPointer {
+                    try commandLineUnits.withUnsafeMutableBufferPointer {
                         (
                             cmdPtr: inout UnsafeMutableBufferPointer<WCHAR>
                         ) throws(Microsoft.Windows.`32`.Kernel.Process.Error) in
-                        try _withOptionalWideBuffer(cwdUnits) {
+                        unsafe try _withOptionalWideBuffer(cwdUnits) {
                             (
                                 cwdPtr: UnsafePointer<WCHAR>?
                             ) throws(Microsoft.Windows.`32`.Kernel.Process.Error) in
-                            try _withOptionalWideBuffer(envBlock) {
+                            unsafe try _withOptionalWideBuffer(envBlock) {
                                 (
                                     envPtr: UnsafePointer<WCHAR>?
                                 ) throws(Microsoft.Windows.`32`.Kernel.Process.Error) in
-                                guard let commandLine = unsafe cmdPtr.baseAddress else {
+                                guard let commandLine = cmdPtr.baseAddress else {
                                     preconditionFailure("command line buffer is non-empty (NUL-terminated)")
                                 }
                                 if let deadline {
@@ -319,12 +319,12 @@
             guard let array else {
                 return try body(nil)
             }
-            return try unsafe array.withUnsafeBufferPointer {
+            return try array.withUnsafeBufferPointer {
                 (
                     buffer: UnsafeBufferPointer<WCHAR>
                 ) throws(Microsoft.Windows.`32`.Kernel.Process.Error) -> R
                 in
-                try body(unsafe buffer.baseAddress)
+                unsafe try body(buffer.baseAddress)
             }
         }
 
@@ -357,14 +357,14 @@
             var chunk = [UInt8](repeating: 0, count: 4096)
 
             let handle = unsafe UnsafeMutableRawPointer(bitPattern: rawValue)
-            guard let handle else {
+            guard let handle = unsafe handle else {
                 return .failure(.capture(.win32(UInt32(ERROR_INVALID_HANDLE))))
             }
 
             while true {
                 var bytesRead: DWORD = 0
-                let success = unsafe chunk.withUnsafeMutableBufferPointer { ptr in
-                    ReadFile(
+                let success = chunk.withUnsafeMutableBufferPointer { ptr in
+                    unsafe ReadFile(
                         handle,
                         ptr.baseAddress,
                         DWORD(ptr.count),
@@ -373,7 +373,7 @@
                     )
                 }
                 if !success {
-                    let err = unsafe GetLastError()
+                    let err = GetLastError()
                     if err == ERROR_BROKEN_PIPE {
                         break
                     }

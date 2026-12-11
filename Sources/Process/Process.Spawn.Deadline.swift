@@ -11,12 +11,12 @@
             private let termination:
                 @Sendable (borrowing Microsoft.Windows.`32`.Kernel.Process.Job) throws(Microsoft.Windows.`32`.Kernel.Process.Error)
                     -> Void
-            private let timeout: Duration
+            private let timeout: Swift.Duration
             private let state = Mutex<State>(.init())
             private let thread = Mutex<Microsoft.Windows.`32`.Kernel.Thread.Handle?>(nil)
 
             internal init(
-                timeout: Duration,
+                timeout: Swift.Duration,
                 termination:
                     @escaping @Sendable (borrowing Microsoft.Windows.`32`.Kernel.Process.Job)
                     throws(Microsoft.Windows.`32`.Kernel.Process.Error) -> Void = { (job: borrowing Microsoft.Windows.`32`.Kernel.Process.Job) throws(Microsoft.Windows.`32`.Kernel.Process.Error) in
@@ -227,7 +227,7 @@
             }
         }
 
-        private static func milliseconds(_ remaining: Duration) -> UInt32 {
+        private static func milliseconds(_ remaining: Swift.Duration) -> UInt32 {
             guard remaining > .zero else { return 0 }
             let (seconds, attoseconds) = remaining.components
             guard seconds < Int64(UInt32.max / 1000) else { return UInt32.max - 1 }
