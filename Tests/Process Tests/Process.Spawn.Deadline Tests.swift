@@ -9,11 +9,11 @@
             @Suite struct Unit {}
 
             final class Gate: Sendable {
-                let event: Windows.`32`.Kernel.Event
+                let event: Microsoft.Windows.`32`.Kernel.Event
 
                 init() throws(Process.Error) {
-                    do throws(Windows.`32`.Kernel.Event.Error) {
-                        event = try Windows.`32`.Kernel.Event()
+                    do throws(Microsoft.Windows.`32`.Kernel.Event.Error) {
+                        event = try Microsoft.Windows.`32`.Kernel.Event()
                     } catch {
                         switch error {
                         case .platform(let code): throw .capture(code)
@@ -26,7 +26,7 @@
 
     extension Process.Spawn.Deadline.Test.Gate {
         func wait() {
-            do throws(Windows.`32`.Kernel.Event.Error) {
+            do throws(Microsoft.Windows.`32`.Kernel.Event.Error) {
                 let signalled = try event.wait(timeout: UInt32.max)
                 #expect(signalled)
             } catch {
@@ -35,7 +35,7 @@
         }
 
         func release() {
-            do throws(Windows.`32`.Kernel.Event.Error) {
+            do throws(Microsoft.Windows.`32`.Kernel.Event.Error) {
                 try event.signal()
             } catch {
                 Issue.record("Gate release failed: \(error)")

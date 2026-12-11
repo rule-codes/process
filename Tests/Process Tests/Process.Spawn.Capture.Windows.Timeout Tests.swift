@@ -127,9 +127,9 @@
             #expect(status == .exited(code: 29))
         }
 
-        @Test(.timeLimit(.minutes(1)), arguments: [Duration.zero, .milliseconds(-1)])
+        @Test(.timeLimit(.minutes(1)), arguments: [Swift.Duration.zero, .milliseconds(-1)])
         func `nonpositive timeout never waits indefinitely`(
-            _ timeout: Duration
+            _ timeout: Swift.Duration
         ) throws(Process.Error) {
             let output = try Process.Spawn.run(
                 .init(
@@ -146,7 +146,7 @@
         private static func descendant(
             parent: UInt32,
             inheritingCapturedPipes: Bool
-        ) -> String {
+        ) -> Swift.String {
             #"""
             Add-Type @'
             using System;
@@ -230,7 +230,7 @@
 
         @Test(.timeLimit(.minutes(1)))
         func `normal timed return preserves a continuing descendant`() throws(Process.Error) {
-            let parent = unsafe GetCurrentProcessId()
+            let parent = GetCurrentProcessId()
             let script = Self.descendant(parent: parent, inheritingCapturedPipes: false)
             let output = try Process.Spawn.run(
                 .init(
@@ -261,7 +261,7 @@
 
         @Test(.timeLimit(.minutes(1)))
         func `unused inherited capture handles retain the deadline`() throws(Process.Error) {
-            let parent = unsafe GetCurrentProcessId()
+            let parent = GetCurrentProcessId()
             let script = Self.descendant(parent: parent, inheritingCapturedPipes: true)
             let output = try Process.Spawn.run(
                 .init(
@@ -273,7 +273,7 @@
                 )
             )
             #expect(output.status == .signaled(signal: 9))
-            let handles = String(decoding: output.stdout ?? [], as: UTF8.self)
+            let handles = Swift.String(decoding: output.stdout ?? [], as: UTF8.self)
                 .split(whereSeparator: { $0.isWhitespace })
             guard let value = handles.first, let raw = UInt(value),
                 let descendant = unsafe UnsafeMutableRawPointer(bitPattern: raw)
