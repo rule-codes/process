@@ -677,6 +677,9 @@ extension Process.Spawn {
         ) -> Error::Error.Code {
             switch error {
             case .create(let code): return code
+            case .attributes(let code): return code
+            case .stack(let code): return code
+            case .scheduling(let code): return code
             case .join(let code): return code
             case .detach(let code): return code
             case .keyCreate(let code): return code
