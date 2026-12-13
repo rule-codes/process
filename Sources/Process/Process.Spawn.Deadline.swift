@@ -6,13 +6,19 @@
     extension Process.Spawn {
         @usableFromInline
         internal final class Deadline: Sendable {
+            // swift-linter:disable:next lock without reason
+            // REASON: the watcher is a Windows thread that blocks on the deadline event, and the spawning caller finishes synchronously; neither can await an actor.
             private let containment: Mutex<Microsoft.Windows.`32`.Kernel.Process.Job?>
             private let event: Microsoft.Windows.`32`.Kernel.Event
             private let termination:
                 @Sendable (borrowing Microsoft.Windows.`32`.Kernel.Process.Job) throws(Microsoft.Windows.`32`.Kernel.Process.Error)
                     -> Void
             private let timeout: Swift.Duration
+            // swift-linter:disable:next lock without reason
+            // REASON: the watcher is a Windows thread that blocks on the deadline event, and the spawning caller finishes synchronously; neither can await an actor.
             private let state = Mutex<State>(.init())
+            // swift-linter:disable:next lock without reason
+            // REASON: the watcher is a Windows thread that blocks on the deadline event, and the spawning caller finishes synchronously; neither can await an actor.
             private let thread = Mutex<Microsoft.Windows.`32`.Kernel.Thread.Handle?>(nil)
 
             internal init(

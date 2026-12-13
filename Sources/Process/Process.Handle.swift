@@ -2,6 +2,10 @@
     public import Kernel
 #endif
 
+#if IO && !os(Windows)
+    internal import Thread_Event
+#endif
+
 #if os(Windows)
     internal import Windows_Kernel_Process
     internal import WinSDK
@@ -86,3 +90,21 @@ extension Process.Handle {
         }
     #endif
 }
+
+#if IO && !os(Windows)
+    extension Process.Handle {
+
+        public consuming func wait() async throws(Process.Error) -> Process.Status {
+            do throws(Kernel.Event.Failure) {
+                try await Kernel.Event.Actor.shared().wait(exit: id)
+            } catch {
+                throw .events(error)
+            }
+            return try reap(consume self)
+        }
+    }
+
+    private func reap(_ handle: consuming Process.Handle) throws(Process.Error) -> Process.Status {
+        try handle.wait()
+    }
+#endif
