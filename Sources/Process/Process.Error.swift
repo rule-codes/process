@@ -1,7 +1,7 @@
 #if !os(Windows)
     internal import Kernel
     #if IO
-        public import IO_Kernel
+        public import Thread_Event
     #endif
 #else
     internal import Windows_Kernel_Process

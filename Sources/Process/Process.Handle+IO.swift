@@ -1,6 +1,6 @@
 #if IO && !os(Windows)
     import Kernel
-    import IO_Kernel
+    import Thread_Event
 
     extension Process.Handle {
 

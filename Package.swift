@@ -17,9 +17,10 @@ let package = Package(
     ],
     traits: [
         .trait(name: "Interface", description: "Process Interface: running a program as a contract, answered by a spawn or by a value a test made"),
-        .trait(name: "IO", description: "Waiting for a process without a thread, on the shared event actor of IO Kernel"),
+        .trait(name: "IO", description: "Waiting for a process without a thread, on the shared event actor of Thread Event"),
     ],
     dependencies: [
+        .package(url: "https://github.com/rule-codes/thread", branch: "main", traits: ["Event"]),
         .package(
             url: "https://github.com/rule-codes/path",
             branch: "main"
@@ -30,7 +31,6 @@ let package = Package(
         .package(url: "https://github.com/rule-codes/iso-9899", branch: "main", traits: ["String"]),
         .package(url: "https://github.com/rule-codes/iso-9945", branch: "main"),
         .package(url: "https://github.com/rule-codes/interface", branch: "main"),
-        .package(url: "https://github.com/rule-codes/io-kernel", branch: "main"),
     ],
     targets: [
         .target(
@@ -72,7 +72,7 @@ let package = Package(
                 .product(name: "ISO 9899 String", package: "iso-9899"),
                 // Unconditional until SwiftPM resolves mixed trait requests (rule-codes/toolchain-issues#1);
                 // the code stays behind #if IO.
-                .product(name: "IO Kernel", package: "io-kernel"),
+                .product(name: "Thread Event", package: "thread"),
             ],
             path: "Sources/Process"
         ),
