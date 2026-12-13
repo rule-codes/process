@@ -57,7 +57,9 @@
                 thread.withLock { $0 = watcher }
             } catch {
                 switch error {
-                case .create(let failure), .index(let failure), .join(let failure): throw .capture(failure.code)
+                case .create(let failure), .index(let failure), .join(let failure), .description(let failure),
+                    .priority(let failure):
+                    throw .capture(failure.code)
                 }
             }
         }
