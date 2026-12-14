@@ -108,11 +108,11 @@ extension Process.Spawn {
     internal static func _inheritedEnvironment() -> [Swift.String] {
         var result: [Swift.String] = []
         #if os(Windows)
-            guard var iterator = Kernel.Environment.entries() else {
+            guard var iterator = Windows.Kernel.Environment.entries() else {
                 return result
             }
         #else
-            var iterator = Kernel.Environment.entries()
+            var iterator = POSIX.Kernel.Environment.entries()
         #endif
         while let entry = iterator.next() {
             #if os(Windows)

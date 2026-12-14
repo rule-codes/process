@@ -95,8 +95,8 @@ extension Process.Handle {
     extension Process.Handle {
 
         public consuming func wait() async throws(Process.Error) -> Process.Status {
-            do throws(Kernel.Event.Failure) {
-                try await Kernel.Event.Actor.shared().wait(exit: id)
+            do throws(POSIX.Kernel.Event.Failure) {
+                try await POSIX.Kernel.Event.Actor.shared().wait(exit: id)
             } catch {
                 throw .events(error)
             }
