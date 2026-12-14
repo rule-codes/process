@@ -6,9 +6,6 @@
     extension Process.Spawn {
         @usableFromInline
         internal final class Deadline: Sendable {
-            // swift-linter:disable:next lock without reason
-            // REASON: the watcher is a Windows thread that blocks on the deadline event, and the spawning caller finishes synchronously; neither can await an actor.
-            private let containment: Mutex<Microsoft.Windows.`32`.Kernel.Process.Job?>
             private let event: Microsoft.Windows.`32`.Kernel.Event
             private let termination:
                 @Sendable (borrowing Microsoft.Windows.`32`.Kernel.Process.Job) throws(Microsoft.Windows.`32`.Kernel.Process.Error)
@@ -16,10 +13,7 @@
             private let timeout: Swift.Duration
             // swift-linter:disable:next lock without reason
             // REASON: the watcher is a Windows thread that blocks on the deadline event, and the spawning caller finishes synchronously; neither can await an actor.
-            private let state = Mutex<State>(.init())
-            // swift-linter:disable:next lock without reason
-            // REASON: the watcher is a Windows thread that blocks on the deadline event, and the spawning caller finishes synchronously; neither can await an actor.
-            private let thread = Mutex<Microsoft.Windows.`32`.Kernel.Thread.Handle?>(nil)
+            private let state: Mutex<State>
 
             internal init(
                 timeout: Swift.Duration,
@@ -32,7 +26,7 @@
                 do throws(Microsoft.Windows.`32`.Kernel.Process.Error) {
                     let job = try Microsoft.Windows.`32`.Kernel.Process.Job()
                     try job.limit(.killOnClose)
-                    self.containment = Mutex(consume job)
+                    self.state = Mutex(State(job: job))
                 } catch {
                     throw Self.failure(error)
                 }
@@ -60,7 +54,7 @@
                     before()
                     watch(since: started)
                 }
-                thread.withLock { $0 = watcher }
+                state.withLock { $0.thread = watcher }
             } catch {
                 switch error {
                 case .create(let failure), .index(let failure), .join(let failure), .description(let failure),
@@ -110,18 +104,16 @@
         }
 
         internal func cancel() {
-            let terminate = state.withLock {
-                switch $0.outcome {
-                case .complete: return false
+            state.withLock { (state: inout State) in
+                switch state.outcome {
+                case .complete: return
 
-                case .waiting:
-                    $0.outcome = .cancelled
-                    return true
+                case .waiting: state.outcome = .cancelled
 
-                case .expired, .failure, .cancelled: return true
+                case .expired, .failure, .cancelled: break
                 }
+                terminate(&state)
             }
-            if terminate { self.terminate() }
             do throws(Process.Error) {
                 try wake()
             } catch {
@@ -153,25 +145,19 @@
         }
 
         private func expire(failure: Process.Error?) {
-            let terminate = state.withLock {
-                guard case .waiting = $0.outcome else { return false }
-                $0.outcome = failure.map(Outcome.failure) ?? .expired
-                return true
+            state.withLock { (state: inout State) in
+                guard case .waiting = state.outcome else { return }
+                state.outcome = failure.map(Outcome.failure) ?? .expired
+                terminate(&state)
             }
-            guard terminate else { return }
-            self.terminate()
         }
 
         internal func job<Result: ~Copyable>(
             _ body: (borrowing Microsoft.Windows.`32`.Kernel.Process.Job) throws(Microsoft.Windows.`32`.Kernel.Process.Error) ->
                 Result
         ) throws(Microsoft.Windows.`32`.Kernel.Process.Error) -> Result {
-            try containment.withLock {
-                (
-                    job: inout Microsoft.Windows.`32`.Kernel.Process.Job?
-                )
-                    throws(Microsoft.Windows.`32`.Kernel.Process.Error) -> Result in
-                switch job {
+            try state.withLock { (state: inout State) throws(Microsoft.Windows.`32`.Kernel.Process.Error) -> Result in
+                switch state.job {
                 case .some(let job): return try body(job)
                 case .none: throw .create(.win32(6))
                 }
@@ -179,30 +165,25 @@
         }
 
         private func terminate() {
-            let failure = containment.withLock {
-                (
-                    job: inout Microsoft.Windows.`32`.Kernel.Process.Job?
-                )
-                    -> Process.Error? in
-                let failure: Process.Error?
-                switch job {
-                case .some(let owned):
-                    do throws(Microsoft.Windows.`32`.Kernel.Process.Error) {
-                        try termination(owned)
-                        failure = nil
-                    } catch {
-                        failure = Self.failure(error)
-                    }
+            state.withLock { terminate(&$0) }
+        }
 
-                case .none: return nil
+        private func terminate(_ state: inout State) {
+            let failure: Process.Error?
+            switch state.job {
+            case .some(let owned):
+                do throws(Microsoft.Windows.`32`.Kernel.Process.Error) {
+                    try termination(owned)
+                    failure = nil
+                } catch {
+                    failure = Self.failure(error)
                 }
-                if let failure {
-                    job = nil
-                    return failure
-                }
-                return nil
+
+            case .none: return
             }
-            if let failure { state.withLock { $0.outcome = .failure(failure) } }
+            guard let failure else { return }
+            state.job = nil
+            state.outcome = .failure(failure)
         }
 
         private func wake() throws(Process.Error) {
@@ -216,11 +197,7 @@
         }
 
         private func join() {
-            let watcher = thread.withLock {
-                let watcher = $0
-                $0 = nil
-                return watcher
-            }
+            let watcher = state.withLock { $0.thread.take() }
             do throws(Microsoft.Windows.`32`.Kernel.Thread.Error) {
                 try watcher?.join()
             } catch {
