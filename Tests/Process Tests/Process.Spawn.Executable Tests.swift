@@ -23,20 +23,20 @@ extension `Process.Spawn.Executable Tests` {
             static let separator: Character = "/"
         #endif
 
-        @Test
+        @Test(.timeLimit(.minutes(1)))
         func `Bare interpreter name resolves to a path containing a separator`() throws {
             let resolved = try Process.Spawn.Executable.resolve(Self.interpreter)
             #expect(resolved.contains(Self.separator))
             #expect(resolved.lowercased().contains(Self.interpreter))
         }
 
-        @Test
+        @Test(.timeLimit(.minutes(1)))
         func `Value containing a separator is returned as-is`() throws {
             let resolved = try Process.Spawn.Executable.resolve(Self.interpreterPath)
             #expect(resolved == Self.interpreterPath)
         }
 
-        @Test
+        @Test(.timeLimit(.minutes(1)))
         func `Bare name spawns through the fast path and reports the child's exit code`() throws {
             let output = try Process.Spawn.run(
                 Process.Spawn.Configuration(
@@ -47,7 +47,7 @@ extension `Process.Spawn.Executable Tests` {
             #expect(output.status == .exited(code: 3))
         }
 
-        @Test
+        @Test(.timeLimit(.minutes(1)))
         func `Bare name spawns through the capture path and stdout is drained`() throws {
             let output = try Process.Spawn.run(
                 Process.Spawn.Configuration(
@@ -61,7 +61,7 @@ extension `Process.Spawn.Executable Tests` {
             #expect(stdout.starts(with: Array("hello".utf8)))
         }
 
-        @Test
+        @Test(.timeLimit(.minutes(1)))
         func `Unresolvable bare name throws executableNotFound naming the program`() throws {
             let name = "swift-process-no-such-program-4f9c1e"
             do throws(Process.Error) {
@@ -78,7 +78,7 @@ extension `Process.Spawn.Executable Tests` {
             }
         }
 
-        @Test
+        @Test(.timeLimit(.minutes(1)))
         func `directories(in:) splits on the platform separator and preserves empty entries`() {
             #if os(Windows)
                 let list = "C:\\one;C:\\two;;C:\\three"
@@ -90,7 +90,7 @@ extension `Process.Spawn.Executable Tests` {
             #expect(Process.Spawn.Executable.directories(in: list) == expected)
         }
 
-        @Test
+        @Test(.timeLimit(.minutes(1)))
         func `directories(in:) does not split on the other platform's separator`() {
             #if os(Windows)
                 let foreign = "/one:/two"
@@ -101,13 +101,13 @@ extension `Process.Spawn.Executable Tests` {
         }
 
         #if os(Windows)
-            @Test
+            @Test(.timeLimit(.minutes(1)))
             func `PATHEXT supplies the .exe suffix for a bare Windows name`() throws {
                 let resolved = try Process.Spawn.Executable.resolve("cmd")
                 #expect(resolved.lowercased().hasSuffix("\\cmd.exe"))
             }
 
-            @Test
+            @Test(.timeLimit(.minutes(1)))
             func `A bare Windows name that already carries .exe resolves too`() throws {
                 let resolved = try Process.Spawn.Executable.resolve("cmd.exe")
                 #expect(resolved.lowercased().hasSuffix("\\cmd.exe"))

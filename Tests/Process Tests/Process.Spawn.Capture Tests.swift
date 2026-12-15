@@ -8,7 +8,7 @@
         @Suite
         struct Test {
 
-            @Test
+            @Test(.timeLimit(.minutes(1)))
             func `echo hello → captured stdout is 'hello' with a newline`() throws {
                 let output = try Process.Spawn.run(
                     Process.Spawn.Configuration(
@@ -25,7 +25,7 @@
                 #expect(text == "hello\n")
             }
 
-            @Test
+            @Test(.timeLimit(.minutes(1)))
             func `sh -c 'echo err >&2' → captured stderr is 'err' with a newline`() throws {
                 let output = try Process.Spawn.run(
                     Process.Spawn.Configuration(
@@ -42,7 +42,7 @@
                 #expect(text == "err\n")
             }
 
-            @Test
+            @Test(.timeLimit(.minutes(1)))
             func `sh -c '… stdout … stderr …' → both captured`() throws {
                 let output = try Process.Spawn.run(
                     Process.Spawn.Configuration(
@@ -60,7 +60,7 @@
                 #expect(Swift.String(decoding: errBytes, as: UTF8.self) == "err\n")
             }
 
-            @Test
+            @Test(.timeLimit(.minutes(1)))
             func `pwd with directory: '/tmp' → child cwd is /tmp`() throws {
                 let output = try Process.Spawn.run(
                     Process.Spawn.Configuration(
@@ -78,7 +78,7 @@
                 #expect(text == "/tmp" || text == "/private/tmp", "got: \(text)")
             }
 
-            @Test
+            @Test(.timeLimit(.minutes(1)))
             func `stdin: .pipe is rejected with streamPolicyUnsupported (v2)`() throws {
                 do throws(Process.Error) {
                     _ = try Process.Spawn.run(
@@ -94,7 +94,7 @@
                 }
             }
 
-            @Test
+            @Test(.timeLimit(.minutes(1)))
             func `spawn() rejects .pipe streams (run() is the v2 entry point)`() throws {
                 do throws(Process.Error) {
                     _ = try Process.Spawn.spawn(
@@ -109,7 +109,7 @@
                 }
             }
 
-            @Test
+            @Test(.timeLimit(.minutes(1)))
             func `spawn() rejects non-nil directory`() throws {
                 let directory = try Path::Path(validating: "/tmp")
                 do throws(Process.Error) {

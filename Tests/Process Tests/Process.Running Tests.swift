@@ -7,7 +7,7 @@
     extension Process.Running {
         @Suite
         struct Test {
-            @Test
+            @Test(.timeLimit(.minutes(1)))
             func `Running answered by a spawn gives what Process.Spawn.run gives`() throws {
                 let configuration = Process.Spawn.Configuration(
                     executable: "/bin/echo",

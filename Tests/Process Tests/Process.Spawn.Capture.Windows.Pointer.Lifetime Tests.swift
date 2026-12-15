@@ -7,7 +7,7 @@
     extension Process.Spawn {
         @Suite
         struct Integration {
-            @Test
+            @Test(.timeLimit(.minutes(1)))
             func `Spawn with simultaneous directory + environment: both the child's cwd and its environment reflect the values passed, not garbage from a dangling pointer`() throws {
                 let output = try Process.Spawn.run(
                     Process.Spawn.Configuration(

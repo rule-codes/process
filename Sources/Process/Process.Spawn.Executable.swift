@@ -96,7 +96,6 @@ extension Process.Spawn.Executable {
 #if os(Windows)
 
     internal import Windows_Kernel_File
-    internal import WinSDK
 
     extension Process.Spawn.Executable {
 
@@ -156,10 +155,10 @@ extension Process.Spawn.Executable {
 
         @usableFromInline
         internal static func _isExecutableFile(_ candidate: Swift.String) -> Bool {
-            var units: [WCHAR] = Array(candidate.utf16)
+            var units: [UInt16] = Array(candidate.utf16)
             units.append(0)
             return units.withUnsafeBufferPointer {
-                (buffer: UnsafeBufferPointer<WCHAR>) -> Bool in
+                (buffer: UnsafeBufferPointer<UInt16>) -> Bool in
                 guard let base = buffer.baseAddress else { return false }
                 guard let attributes = unsafe Microsoft.Windows.`32`.Kernel.File.getAttributes(path: base)
                 else {

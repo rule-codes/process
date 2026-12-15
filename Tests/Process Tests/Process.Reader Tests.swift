@@ -16,7 +16,7 @@
             )
         }
 
-        @Test
+        @Test(.timeLimit(.minutes(1)))
         func `a running child's output can be read before it exits`() throws {
             let reader = try Self.reader("printf first; exec sleep 60")
             #expect(try reader.read(upTo: 16) == Array("first".utf8))
@@ -24,7 +24,7 @@
             #expect(try reader.wait() == .signaled(signal: 9))
         }
 
-        @Test
+        @Test(.timeLimit(.minutes(1)))
         func `reading to the end gives every byte, then nothing, and the child's status`() throws {
             let reader = try Self.reader("printf abc; printf def; exit 3")
             var bytes: [UInt8] = []
@@ -36,7 +36,7 @@
     }
 
     extension Process.Reader.Test.`Edge Case` {
-        @Test
+        @Test(.timeLimit(.minutes(1)))
         func `a configuration that doesn't pipe only stdout is refused`() {
             #expect(throws: Process.Error.self) {
                 try Process.Spawn.reading(Process.Spawn.Configuration(executable: "/bin/sh"))

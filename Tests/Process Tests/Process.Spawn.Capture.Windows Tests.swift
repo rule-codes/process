@@ -8,7 +8,7 @@
         @Suite
         struct Test {
 
-            @Test
+            @Test(.timeLimit(.minutes(1)))
             func `cmd.exe /C 'echo hello' → captured stdout is 'hellobackslash r' with a newline`() throws {
                 let output = try Process.Spawn.run(
                     Process.Spawn.Configuration(
@@ -25,7 +25,7 @@
                 #expect(text == "hello\r\n")
             }
 
-            @Test
+            @Test(.timeLimit(.minutes(1)))
             func `cmd.exe /C 'echo err 1>&2' → captured stderr is 'err backslash r' with a newline`() throws {
                 let output = try Process.Spawn.run(
                     Process.Spawn.Configuration(
@@ -43,7 +43,7 @@
                 #expect(text == "err \r\n")
             }
 
-            @Test
+            @Test(.timeLimit(.minutes(1)))
             func `powershell.exe Write-Output 'out' + Write-Error 'err' → both captured`() throws {
                 let output = try Process.Spawn.run(
                     Process.Spawn.Configuration(
@@ -67,7 +67,7 @@
                 #expect(errText.contains("err"))
             }
 
-            @Test
+            @Test(.timeLimit(.minutes(1)))
             func `cmd.exe /C 'echo %CD%' with directory: 'C:backslash Windows' → cwd is C:backslash Windows`() throws {
                 let output = try Process.Spawn.run(
                     Process.Spawn.Configuration(
@@ -86,7 +86,7 @@
                 #expect(text.lowercased() == "c:\\windows", "got: \(text)")
             }
 
-            @Test
+            @Test(.timeLimit(.minutes(1)))
             func `stdin: .pipe is rejected with streamPolicyUnsupported (v2)`() throws {
                 do throws(Process.Error) {
                     _ = try Process.Spawn.run(
@@ -103,7 +103,7 @@
                 }
             }
 
-            @Test
+            @Test(.timeLimit(.minutes(1)))
             func `spawn() rejects .pipe streams (run() is the v2 entry point)`() throws {
                 do throws(Process.Error) {
                     _ = try Process.Spawn.spawn(
@@ -119,7 +119,7 @@
                 }
             }
 
-            @Test
+            @Test(.timeLimit(.minutes(1)))
             func `spawn() rejects non-nil directory`() throws {
                 let directory = try Path::Path(validating: "C:\\Windows")
                 do throws(Process.Error) {

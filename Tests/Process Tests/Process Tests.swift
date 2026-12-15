@@ -4,7 +4,7 @@
     @testable import Process
 
     extension Process.Spawn.Test {
-        @Test
+        @Test(.timeLimit(.minutes(1)))
         func `Spawning /usr/bin/true returns exit code 0`() throws {
             let output = try Process.Spawn.run(
                 Process.Spawn.Configuration(executable: "/usr/bin/true")
@@ -14,7 +14,7 @@
             #expect(output.stderr == nil)
         }
 
-        @Test
+        @Test(.timeLimit(.minutes(1)))
         func `Spawning /usr/bin/false returns exit code 1`() throws {
             let output = try Process.Spawn.run(
                 Process.Spawn.Configuration(executable: "/usr/bin/false")
@@ -22,7 +22,7 @@
             #expect(output.status == .exited(code: 1))
         }
 
-        @Test
+        @Test(.timeLimit(.minutes(1)))
         func `Spawning /usr/bin/env with explicit environment yields exit 0`() throws {
             let output = try Process.Spawn.run(
                 Process.Spawn.Configuration(
@@ -34,7 +34,7 @@
             #expect(output.status == .exited(code: 0))
         }
 
-        @Test
+        @Test(.timeLimit(.minutes(1)))
         func `Interior NUL in executable path is rejected at index 0`() throws {
             do throws(Process.Error) {
                 _ = try Process.Spawn.run(
@@ -46,7 +46,7 @@
             }
         }
 
-        @Test
+        @Test(.timeLimit(.minutes(1)))
         func `Spawning a non-existent executable surfaces a typed spawn error`() throws {
             do throws(Process.Error) {
                 _ = try Process.Spawn.run(

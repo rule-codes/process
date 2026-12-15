@@ -62,7 +62,7 @@
             let process = self.process.take()
             guard let process = consume process else { throw .unrecognizedStatus }
             let status = try process.wait()
-            hooks.waited(.success(status))
+            hooks.waited { status }
             return try deadline.finish(status)
         }
 
@@ -72,9 +72,10 @@
             let process = self.process.take()
             if let process = consume process {
                 do throws(Process.Error) {
-                    hooks.waited(.success(try process.wait()))
+                    let status = try process.wait()
+                    hooks.waited { status }
                 } catch {
-                    hooks.waited(.failure(error))
+                    hooks.waited { () throws(Process.Error) in throw error }
                 }
             }
         }

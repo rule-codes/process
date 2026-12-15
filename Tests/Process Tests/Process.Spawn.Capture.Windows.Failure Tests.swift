@@ -17,7 +17,10 @@
             hooks.launch = { _ throws(Microsoft.Windows.`32`.Kernel.Thread.Error) in
                 throw .create(.init(code: .win32(8)))
             }
-            hooks.waited = { result in waited.result.withLock { $0 = result } }
+            hooks.waited = { outcome in
+                let result = Result<Process.Status, Process.Error>(catching: outcome)
+                waited.result.withLock { $0 = result }
+            }
             let started = ContinuousClock().now
             do throws(Process.Error) {
                 _ = try Process.Spawn.capture(
@@ -57,7 +60,10 @@
                     return Process.Spawn._drainRawHandle(raw)
                 }
             }
-            hooks.waited = { result in waited.result.withLock { $0 = result } }
+            hooks.waited = { outcome in
+                let result = Result<Process.Status, Process.Error>(catching: outcome)
+                waited.result.withLock { $0 = result }
+            }
             let started = ContinuousClock().now
             do throws(Process.Error) {
                 _ = try Process.Spawn.capture(
@@ -86,7 +92,10 @@
             let waited = Observation()
             var hooks = Process.Spawn.Capture.Hooks()
             hooks.read = { _, _ in .failure(.capture(.win32(6))) }
-            hooks.waited = { result in waited.result.withLock { $0 = result } }
+            hooks.waited = { outcome in
+                let result = Result<Process.Status, Process.Error>(catching: outcome)
+                waited.result.withLock { $0 = result }
+            }
             let started = ContinuousClock().now
             do throws(Process.Error) {
                 _ = try Process.Spawn.capture(
@@ -117,7 +126,10 @@
             let waited = Observation()
             var hooks = Process.Spawn.Capture.Hooks()
             hooks.termination = { _ throws(Microsoft.Windows.`32`.Kernel.Process.Error) in throw .wait(.win32(5)) }
-            hooks.waited = { result in waited.result.withLock { $0 = result } }
+            hooks.waited = { outcome in
+                let result = Result<Process.Status, Process.Error>(catching: outcome)
+                waited.result.withLock { $0 = result }
+            }
             let started = ContinuousClock().now
             do throws(Process.Error) {
                 _ = try Process.Spawn.capture(

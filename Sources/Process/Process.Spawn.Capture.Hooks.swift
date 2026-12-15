@@ -17,7 +17,7 @@
                 _ in
                 Process.Spawn._drainRawHandle(raw)
             }
-            internal var waited: @Sendable (Result<Process.Status, Process.Error>) -> Void = { _ in
+            internal var waited: @Sendable (() throws(Process.Error) -> Process.Status) -> Void = { _ in
             }
         }
     }

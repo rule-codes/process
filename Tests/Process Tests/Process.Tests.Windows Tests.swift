@@ -6,7 +6,7 @@
     extension Process.Spawn.Test {
         @Suite
         struct Windows {
-            @Test
+            @Test(.timeLimit(.minutes(1)))
             func `Spawning cmd.exe /C 'exit 0' returns exit code 0`() throws {
                 let output = try Process.Spawn.run(
                     Process.Spawn.Configuration(
@@ -19,7 +19,7 @@
                 #expect(output.stderr == nil)
             }
 
-            @Test
+            @Test(.timeLimit(.minutes(1)))
             func `Spawning cmd.exe /C 'exit 1' returns exit code 1`() throws {
                 let output = try Process.Spawn.run(
                     Process.Spawn.Configuration(
@@ -30,7 +30,7 @@
                 #expect(output.status == .exited(code: 1))
             }
 
-            @Test
+            @Test(.timeLimit(.minutes(1)))
             func `Spawning cmd.exe with explicit environment yields exit 0`() throws {
                 let output = try Process.Spawn.run(
                     Process.Spawn.Configuration(
@@ -42,7 +42,7 @@
                 #expect(output.status == .exited(code: 0))
             }
 
-            @Test
+            @Test(.timeLimit(.minutes(1)))
             func `Spawning a non-existent executable surfaces a typed spawn error`() throws {
                 do throws(Process.Error) {
                     _ = try Process.Spawn.run(

@@ -209,7 +209,7 @@
                 #expect(elapsed < .seconds(10), "elapsed: \(elapsed)")
             }
 
-            @Test
+            @Test(.timeLimit(.minutes(1)))
             func `nil timeout preserves indefinite-wait behavior`() throws {
                 let configuration = Process.Spawn.Configuration(
                     executable: "/usr/bin/true"

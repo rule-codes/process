@@ -116,7 +116,7 @@
         @Suite
         struct `Isolation Tests` {
 
-            @Test
+            @Test(.timeLimit(.minutes(1)))
             func `one retained sentinel reaches an unisolated low-level child and not an isolated one with redirected stdio`() throws {
                 let control = try Fixture.uniqueOutput()
                 defer { unsafe unlink(control) }
@@ -190,7 +190,7 @@
                 #expect(isolatedReport == controlReport, "isolated stdio \(isolatedReport), unisolated stdio \(controlReport)")
             }
 
-            @Test
+            @Test(.timeLimit(.minutes(1)))
             func `a Process.Spawn child does not see the retained sentinel while stdio stays captured`() throws {
                 let sentinel = try Kernel.Pipe.pipe()
                 let descriptor = sentinel.read._rawValue

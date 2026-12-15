@@ -8,7 +8,7 @@ extension `Process.Spawn Tests` {
     @Suite
     struct `Edge Case` {
 
-        @Test
+        @Test(.timeLimit(.minutes(1)))
         func `A simple token with no whitespace or quotes passes through unchanged`() {
             #expect(Process.Spawn._quoteWindowsCommandLineArgument("hello") == "hello")
             #expect(
@@ -17,18 +17,18 @@ extension `Process.Spawn Tests` {
             )
         }
 
-        @Test
+        @Test(.timeLimit(.minutes(1)))
         func `An argument containing a space is wrapped in quotes rather than naively space-joined`() {
 
             #expect(Process.Spawn._quoteWindowsCommandLineArgument("two words") == "\"two words\"")
         }
 
-        @Test
+        @Test(.timeLimit(.minutes(1)))
         func `An empty argument is quoted so it still occupies its own argv slot`() {
             #expect(Process.Spawn._quoteWindowsCommandLineArgument("") == "\"\"")
         }
 
-        @Test
+        @Test(.timeLimit(.minutes(1)))
         func `An embedded double quote is escaped, not passed through raw`() {
 
             #expect(
@@ -36,19 +36,19 @@ extension `Process.Spawn Tests` {
             )
         }
 
-        @Test
+        @Test(.timeLimit(.minutes(1)))
         func `A trailing backslash run is doubled before the closing quote`() {
 
             #expect(Process.Spawn._quoteWindowsCommandLineArgument("a\\ b\\") == "\"a\\ b\\\\\"")
         }
 
-        @Test
+        @Test(.timeLimit(.minutes(1)))
         func `A backslash run immediately before an embedded quote is doubled-plus-one, then the quote is escaped`() {
 
             #expect(Process.Spawn._quoteWindowsCommandLineArgument("a\\\"b") == "\"a\\\\\\\"b\"")
         }
 
-        @Test
+        @Test(.timeLimit(.minutes(1)))
         func `A backslash run not adjacent to a quote is left literal`() {
 
             #expect(
@@ -57,7 +57,7 @@ extension `Process.Spawn Tests` {
             )
         }
 
-        @Test
+        @Test(.timeLimit(.minutes(1)))
         func `The executable token itself is quoted when it contains a space, not just the arguments`() {
 
             #expect(
