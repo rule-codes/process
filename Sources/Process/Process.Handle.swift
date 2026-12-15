@@ -49,7 +49,7 @@ extension Process.Handle {
             let pid = self.id
             let result: ISO.`9945`.Kernel.Process.Wait.Result?
             do throws(ISO.`9945`.Kernel.Process.Error) {
-                result = try POSIX.Kernel.Process.Wait.wait(.process(pid))
+                result = try Kernel.Process.Wait.wait(.process(pid))
             } catch {
                 throw .wait(error)
             }
@@ -95,8 +95,8 @@ extension Process.Handle {
     extension Process.Handle {
 
         public consuming func wait() async throws(Process.Error) -> Process.Status {
-            do throws(POSIX.Kernel.Event.Failure) {
-                try await POSIX.Kernel.Event.Actor.shared().wait(exit: id)
+            do throws(Kernel.Event.Failure) {
+                try await Kernel.Event.Actor.shared().wait(exit: id)
             } catch {
                 throw .events(error)
             }

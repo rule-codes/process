@@ -34,17 +34,7 @@ extension Process {
         case platformUnsupported
 
         #if IO && !os(Windows)
-            case events(POSIX.Kernel.Event.Failure)
+            case events(Kernel.Event.Failure)
         #endif
     }
-}
-
-extension Process.Error {
-    #if !os(Windows)
-        @available(*, deprecated, message: "use ISO.`9945`.Kernel.Process.Error; renamed: cannot name a type spelled with backticks")
-        public typealias Kernel = ISO.`9945`.Kernel.Process.Error
-    #else
-        @available(*, deprecated, message: "use Microsoft.Windows.`32`.Kernel.Process.Error; renamed: cannot name a type spelled with backticks")
-        public typealias Kernel = Microsoft.Windows.`32`.Kernel.Process.Error
-    #endif
 }

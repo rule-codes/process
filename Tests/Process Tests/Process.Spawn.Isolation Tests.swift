@@ -192,7 +192,7 @@
 
             @Test
             func `a Process.Spawn child does not see the retained sentinel while stdio stays captured`() throws {
-                let sentinel = try POSIX.Kernel.Pipe.pipe()
+                let sentinel = try Kernel.Pipe.pipe()
                 let descriptor = sentinel.read._rawValue
                 _ = try Fixture.identity(of: descriptor)
 

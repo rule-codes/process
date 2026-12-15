@@ -26,7 +26,7 @@
             do throws(ISO.`9945`.Kernel.IO.Read.Error) {
                 let count = try chunk.withUnsafeMutableBufferPointer {
                     (raw: inout UnsafeMutableBufferPointer<UInt8>) throws(ISO.`9945`.Kernel.IO.Read.Error) -> Cardinal in
-                    try unsafe POSIX.Kernel.IO.Read.read(descriptor, into: UnsafeMutableRawBufferPointer(raw))
+                    try unsafe Kernel.IO.Read.read(descriptor, into: UnsafeMutableRawBufferPointer(raw))
                 }
                 chunk.removeLast(chunk.count - Int(clamping: count))
                 return chunk
@@ -37,7 +37,7 @@
 
         public func terminate() throws(Process.Error) {
             do throws(ISO.`9945`.Kernel.Process.Error) {
-                try POSIX.Kernel.Process.Kill.kill(id, .kill)
+                try Kernel.Process.Kill.kill(id, .kill)
             } catch {
                 throw .spawn(error)
             }

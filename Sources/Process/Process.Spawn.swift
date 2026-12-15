@@ -108,11 +108,11 @@ extension Process.Spawn {
     internal static func _inheritedEnvironment() -> [Swift.String] {
         var result: [Swift.String] = []
         #if os(Windows)
-            guard var iterator = Windows.Kernel.Environment.entries() else {
+            guard var iterator = Kernel.Environment.entries() else {
                 return result
             }
         #else
-            var iterator = POSIX.Kernel.Environment.entries()
+            var iterator = Kernel.Environment.entries()
         #endif
         while let entry = iterator.next() {
             #if os(Windows)
@@ -402,7 +402,7 @@ extension Process.Spawn {
         }
         internal static func _makePipe() throws(Process.Error) -> ISO.`9945`.Kernel.Pipe.Descriptors {
             do throws(ISO.`9945`.Kernel.Pipe.Error) {
-                return try POSIX.Kernel.Pipe.pipe()
+                return try Kernel.Pipe.pipe()
             } catch {
                 throw .capture(error.code)
             }
@@ -489,7 +489,7 @@ extension Process.Spawn {
                         raw: inout UnsafeMutableBufferPointer<UInt8>
                     ) throws(ISO.`9945`.Kernel.IO.Read.Error) -> Int in
                     let bytes = UnsafeMutableRawBufferPointer(raw)
-                    return try unsafe Int(clamping: POSIX.Kernel.IO.Read.read(descriptor, into: bytes))
+                    return try unsafe Int(clamping: Kernel.IO.Read.read(descriptor, into: bytes))
                 }
                 if n == 0 { break }
                 buffer.append(contentsOf: chunk.prefix(n))
@@ -534,7 +534,7 @@ extension Process.Spawn {
                 }
 
                 do throws(Error::Error) {
-                    _ = try POSIX.Kernel.Poll.poll(&entries, timeout: -1)
+                    _ = try Kernel.Poll.poll(&entries, timeout: -1)
                 } catch {
                     throw .capture(error.code)
                 }
@@ -548,7 +548,7 @@ extension Process.Spawn {
                             ) throws(ISO.`9945`.Kernel.IO.Read.Error) -> Int in
                             let bytes = UnsafeMutableRawBufferPointer(raw)
                             return try unsafe Int(
-                                clamping: POSIX.Kernel.IO.Read.read(
+                                clamping: Kernel.IO.Read.read(
                                     stdoutDescriptor,
                                     into: bytes
                                 )
@@ -573,7 +573,7 @@ extension Process.Spawn {
                             ) throws(ISO.`9945`.Kernel.IO.Read.Error) -> Int in
                             let bytes = UnsafeMutableRawBufferPointer(raw)
                             return try unsafe Int(
-                                clamping: POSIX.Kernel.IO.Read.read(
+                                clamping: Kernel.IO.Read.read(
                                     stderrDescriptor,
                                     into: bytes
                                 )
@@ -609,7 +609,7 @@ extension Process.Spawn {
 
             let thread: ISO.`9945`.Kernel.Thread.Handle
             do throws(ISO.`9945`.Kernel.Thread.Error) {
-                thread = try POSIX.Kernel.Thread.create {
+                thread = try Kernel.Thread.create {
                     _watchdogBody(shutdown: shutdown, pid: pid, timeoutMilliseconds: timeoutMs)
                 }
             } catch {
@@ -647,7 +647,7 @@ extension Process.Spawn {
             var ready = 0
             polling: while true {
                 do throws(Error::Error) {
-                    ready = try Int(clamping: POSIX.Kernel.Poll.poll(&entries, timeout: timeoutMilliseconds))
+                    ready = try Int(clamping: Kernel.Poll.poll(&entries, timeout: timeoutMilliseconds))
                     break polling
                 } catch {
                     if !error.code.isInterrupted { return }
@@ -656,7 +656,7 @@ extension Process.Spawn {
 
             if ready == 0 {
                 do throws(ISO.`9945`.Kernel.Process.Error) {
-                    try POSIX.Kernel.Process.Kill.kill(pid, .kill)
+                    try Kernel.Process.Kill.kill(pid, .kill)
                 } catch {
 
                 }
@@ -666,7 +666,7 @@ extension Process.Spawn {
             let byte: [UInt8] = [0]
             byte.withUnsafeBytes { (buffer: UnsafeRawBufferPointer) in
                 do throws(ISO.`9945`.Kernel.IO.Write.Error) {
-                    _ = try unsafe POSIX.Kernel.IO.Write.write(descriptor, from: buffer)
+                    _ = try unsafe Kernel.IO.Write.write(descriptor, from: buffer)
                 } catch {
 
                 }

@@ -15,12 +15,12 @@ extension Process {
 
         @inlinable
         public static func normal(_ status: Int32) -> Never {
-            POSIX.Kernel.Process.Exit.normal(status)
+            Kernel.Process.Exit.normal(status)
         }
 
         @inlinable
         public static func now(_ status: Int32) -> Never {
-            POSIX.Kernel.Process.Exit.now(status)
+            Kernel.Process.Exit.now(status)
         }
     }
 
@@ -31,12 +31,12 @@ extension Process {
         @inlinable
         public static func now(_ status: Int32) -> Never {
 
-            Windows.Kernel.Process.Exit.now(UInt32(bitPattern: status))
+            Kernel.Process.Exit.now(UInt32(bitPattern: status))
         }
 
         @inlinable
         public static func normal(_ status: Int32) -> Never {
-            Windows.Kernel.Process.Exit.normal(status)
+            Kernel.Process.Exit.normal(status)
         }
     }
 
