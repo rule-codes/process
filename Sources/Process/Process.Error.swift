@@ -1,5 +1,6 @@
 #if !os(Windows)
     internal import Kernel
+    public import Kernel_Event
     #if IO
         public import Thread_Event
     #endif

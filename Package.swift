@@ -38,6 +38,7 @@ let package = Package(
             name: "Process",
             dependencies: [
                 .product(name: "Kernel", package: "kernel"),
+                .product(name: "Kernel Event", package: "kernel"),
                 .product(name: "Path", package: "path"),
 
                 .product(
