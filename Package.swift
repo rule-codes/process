@@ -20,7 +20,11 @@ let package = Package(
         .trait(name: "IO", description: "Waiting for a process without a thread, on the shared event actor of Thread Event"),
     ],
     dependencies: [
-        .package(url: "https://github.com/rule-codes/thread", branch: "main", traits: ["Event"]),
+        .package(
+            url: "https://github.com/rule-codes/thread",
+            branch: "main",
+            traits: [.trait(name: "Event", condition: .when(traits: ["IO"]))]
+        ),
         .package(
             url: "https://github.com/rule-codes/path",
             branch: "main"
@@ -77,9 +81,7 @@ let package = Package(
                     condition: .when(platforms: [.linux])
                 ),
                 .product(name: "ISO 9899 String", package: "iso-9899"),
-                // Unconditional until SwiftPM resolves mixed trait requests (rule-codes/toolchain-issues#1);
-                // the code stays behind #if IO.
-                .product(name: "Thread Event", package: "thread"),
+                .product(name: "Thread Event", package: "thread", condition: .when(traits: ["IO"])),
             ],
             path: "Sources/Process"
         ),
