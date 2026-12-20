@@ -89,7 +89,7 @@ let package = Package(
             name: "Process Interface",
             dependencies: [
                 .target(name: "Process"),
-                .product(name: "Interface", package: "interface"),
+                .product(name: "Interface", package: "interface", condition: .when(traits: ["Interface"])),
             ]
         ),
         .testTarget(

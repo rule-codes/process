@@ -3,8 +3,10 @@
     internal import Kernel_Event
 #endif
 
-#if IO && !os(Windows)
-    internal import Thread_Event
+#if IO
+    #if !os(Windows)
+        internal import Thread_Event
+    #endif
 #endif
 
 #if os(Windows)
