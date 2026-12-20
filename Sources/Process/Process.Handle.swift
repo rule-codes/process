@@ -11,7 +11,6 @@
 
 #if os(Windows)
     internal import Windows_Kernel_Process
-    internal import WinSDK
 #endif
 
 extension Process {
@@ -67,29 +66,13 @@ extension Process.Handle {
 
         public consuming func wait() throws(Process.Error) -> Process.Status {
 
-            let processHandle = unsafe UnsafeMutableRawPointer(
-                bitPattern: self._spawnResult.processHandle._rawValue
-            )
-
-            guard let processHandle = unsafe processHandle else {
-                throw .unrecognizedStatus
+            do throws(Microsoft.Windows.`32`.Kernel.Process.Error) {
+                try Microsoft.Windows.`32`.Kernel.Process.wait(self._spawnResult.processHandle)
+                let exitCode = try Microsoft.Windows.`32`.Kernel.Process.Exit.code(of: self._spawnResult.processHandle)
+                return .exited(code: Int32(bitPattern: exitCode))
+            } catch {
+                throw .wait(error)
             }
-
-            let waitResult = unsafe WaitForSingleObject(processHandle, INFINITE)
-            guard waitResult == WAIT_OBJECT_0 else {
-                let code: Error::Error.Code = .win32(GetLastError())
-                throw .wait(.create(code))
-            }
-
-            var exitCode: DWORD = 0
-            let got = unsafe GetExitCodeProcess(processHandle, &exitCode)
-
-            guard got else {
-                let code: Error::Error.Code = .win32(GetLastError())
-                throw .wait(.create(code))
-            }
-
-            return .exited(code: Int32(bitPattern: exitCode))
         }
     #endif
 }

@@ -4,7 +4,6 @@
     internal import Windows_Kernel_File
     internal import Windows_Kernel_Process
     internal import Windows_Kernel_Thread
-    internal import WinSDK
 
     extension Process.Spawn {
 
@@ -167,7 +166,7 @@
             } catch {
                 switch error {
                 case .handle:
-                    throw .capture(.win32(UInt32(ERROR_INVALID_HANDLE)))
+                    throw .capture(.ERROR_INVALID_HANDLE)
 
                 case .platform(let e):
                     throw .capture(e.code)
@@ -209,12 +208,12 @@
             for arg in configuration.arguments {
                 commandLineString += " " + _quoteWindowsCommandLineArgument(arg)
             }
-            var commandLineUnits: [WCHAR] = Array(commandLineString.utf16)
+            var commandLineUnits: [UInt16] = Array(commandLineString.utf16)
             commandLineUnits.append(0)
 
-            let envBlock: [WCHAR]? = _flattenWideEnvironment(configuration.environment)
+            let envBlock: [UInt16]? = _flattenWideEnvironment(configuration.environment)
 
-            let cwdUnits: [WCHAR]? = configuration.directory.map { dir in
+            let cwdUnits: [UInt16]? = configuration.directory.map { dir in
                 var units = Array(dir.string.utf16)
                 units.append(0)
                 return units
@@ -230,20 +229,20 @@
 
                 try executableUnits.withUnsafeBufferPointer {
                     (
-                        exePtr: UnsafeBufferPointer<WCHAR>
+                        exePtr: UnsafeBufferPointer<UInt16>
                     ) throws(Microsoft.Windows.`32`.Kernel.Process.Error)
                     in
                     try commandLineUnits.withUnsafeMutableBufferPointer {
                         (
-                            cmdPtr: inout UnsafeMutableBufferPointer<WCHAR>
+                            cmdPtr: inout UnsafeMutableBufferPointer<UInt16>
                         ) throws(Microsoft.Windows.`32`.Kernel.Process.Error) in
                         unsafe try _withOptionalWideBuffer(cwdUnits) {
                             (
-                                cwdPtr: UnsafePointer<WCHAR>?
+                                cwdPtr: UnsafePointer<UInt16>?
                             ) throws(Microsoft.Windows.`32`.Kernel.Process.Error) in
                             unsafe try _withOptionalWideBuffer(envBlock) {
                                 (
-                                    envPtr: UnsafePointer<WCHAR>?
+                                    envPtr: UnsafePointer<UInt16>?
                                 ) throws(Microsoft.Windows.`32`.Kernel.Process.Error) in
                                 guard let commandLine = cmdPtr.baseAddress else {
                                     preconditionFailure("command line buffer is non-empty (NUL-terminated)")
@@ -313,15 +312,15 @@
         }
 
         internal static func _withOptionalWideBuffer<R>(
-            _ array: [WCHAR]?,
-            _ body: (UnsafePointer<WCHAR>?) throws(Microsoft.Windows.`32`.Kernel.Process.Error) -> R
+            _ array: [UInt16]?,
+            _ body: (UnsafePointer<UInt16>?) throws(Microsoft.Windows.`32`.Kernel.Process.Error) -> R
         ) throws(Microsoft.Windows.`32`.Kernel.Process.Error) -> R {
             guard let array else {
                 return try body(nil)
             }
             return try array.withUnsafeBufferPointer {
                 (
-                    buffer: UnsafeBufferPointer<WCHAR>
+                    buffer: UnsafeBufferPointer<UInt16>
                 ) throws(Microsoft.Windows.`32`.Kernel.Process.Error) -> R
                 in
                 unsafe try body(buffer.baseAddress)
@@ -356,31 +355,24 @@
             var buffer: [UInt8] = []
             var chunk = [UInt8](repeating: 0, count: 4096)
 
-            let handle = unsafe UnsafeMutableRawPointer(bitPattern: rawValue)
-            guard let handle = unsafe handle else {
-                return .failure(.capture(.win32(UInt32(ERROR_INVALID_HANDLE))))
-            }
-
             while true {
-                var bytesRead: DWORD = 0
-                let success = chunk.withUnsafeMutableBufferPointer { ptr in
-                    unsafe ReadFile(
-                        handle,
-                        ptr.baseAddress,
-                        DWORD(ptr.count),
-                        &bytesRead,
-                        nil
-                    )
-                }
-                if !success {
-                    let err = GetLastError()
-                    if err == ERROR_BROKEN_PIPE {
-                        break
+                let bytesRead: Int
+                do throws(Microsoft.Windows.`32`.Kernel.IO.Read.Error) {
+                    bytesRead = try chunk.withUnsafeMutableBytes {
+                        (bytes: UnsafeMutableRawBufferPointer) throws(Microsoft.Windows.`32`.Kernel.IO.Read.Error) -> Int in
+                        Int(clamping: unsafe try Microsoft.Windows.`32`.Kernel.IO.Read.pipe(rawValue: rawValue, into: bytes))
                     }
-                    return .failure(.capture(.win32(err)))
+                } catch {
+                    switch error {
+                    case .handle:
+                        return .failure(.capture(.ERROR_INVALID_HANDLE))
+
+                    case .blocking, .platform:
+                        return .failure(.capture(error.code))
+                    }
                 }
                 if bytesRead == 0 { break }
-                buffer.append(contentsOf: chunk.prefix(Int(bytesRead)))
+                buffer.append(contentsOf: chunk.prefix(bytesRead))
             }
 
             return .success(buffer)
@@ -388,9 +380,9 @@
 
         internal static func _flattenWideEnvironment(
             _ environment: [Swift.String: Swift.String]?
-        ) -> [WCHAR]? {
+        ) -> [UInt16]? {
             guard let environment else { return nil }
-            var block: [WCHAR] = []
+            var block: [UInt16] = []
             for key in environment.keys.sorted() {
                 let value = environment[key] ?? ""
                 let entry = "\(key)=\(value)"
