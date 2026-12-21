@@ -7,6 +7,7 @@
 
     extension Process.Spawn.Test.Integration {
         final class Observation: Sendable {
+            // SAFETY: a Mutex, not an actor: one value written from synchronous code and read after it; no atomic holds this type.
             let result = Mutex<Result<Process.Status, Process.Error>?>(nil)
         }
 
