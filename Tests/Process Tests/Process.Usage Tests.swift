@@ -4,7 +4,7 @@
     import Process
 
     @Suite
-    struct `What the running process uses` {
+    struct `Process.Usage Tests` {
         @Test
         func `holds memory, a thread and the standard descriptors`() throws {
             let usage = try #require(Process.Usage.current)

@@ -4,7 +4,7 @@
     @testable import Process
 
     @Suite(.timeLimit(.minutes(1)))
-    struct `A child's environment` {
+    struct `Process.Spawn.Environment Tests` {
         @Test
         func `is written as name=value entries in name order`() {
             #expect(Process.Spawn._flattenEnvironment(["B": "2", "A": "1"]) == ["A=1", "B=2"])

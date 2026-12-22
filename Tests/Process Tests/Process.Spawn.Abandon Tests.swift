@@ -5,7 +5,7 @@
     @testable import Process
 
     @Suite
-    struct `An abandoned child` {
+    struct `Process.Spawn.Abandon Tests` {
         @Test(.timeLimit(.minutes(1)))
         func `is killed and reaped`() throws(Process.Error) {
             let configuration = Process.Spawn.Configuration(executable: "/bin/sleep", arguments: ["30"])
