@@ -100,7 +100,7 @@ extension Process.Watch {
     public static func measuring<Result>(
         _ step: Swift.String,
         writing write: (Swift.String) -> Void,
-        _ body: () async -> Result
+        body: () async -> Result
     ) async -> Result {
         let at = ContinuousClock.now
         let before = Process.Usage.current
