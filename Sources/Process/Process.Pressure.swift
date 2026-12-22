@@ -28,7 +28,7 @@ extension Process.Pressure {
                 }
             }
             let pressure = Self(memory: share(.memory), processor: share(.cpu), io: share(.io))
-            guard pressure.memory != nil || pressure.processor != nil || pressure.io != nil else { return nil }
+            guard pressure != Self(memory: nil, processor: nil, io: nil) else { return nil }
             return pressure
         #else
             return nil
