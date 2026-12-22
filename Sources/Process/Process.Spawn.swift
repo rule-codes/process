@@ -133,6 +133,29 @@ extension Process.Spawn {
     }
 }
 
+extension Process.Spawn.Executable {
+
+    @usableFromInline
+    internal static func _environmentValue(_ name: Swift.String) -> Swift.String? {
+        #if os(Windows)
+            guard var iterator = Kernel.Environment.entries() else {
+                return nil
+            }
+        #else
+            var iterator = Kernel.Environment.entries()
+        #endif
+        while let entry = iterator.next() {
+            do throws(UTF8.ValidationError) {
+                guard _environmentNamesMatch(try Swift.String(entry.name)[...], name) else { continue }
+                return try Swift.String(entry.value)
+            } catch {
+                continue
+            }
+        }
+        return nil
+    }
+}
+
 #if os(Windows)
     extension Process.Output {
         internal init(_ status: Process.Status, stdout: [UInt8]? = nil, stderr: [UInt8]? = nil) {
