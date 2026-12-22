@@ -1,0 +1,85 @@
+#if os(Linux)
+
+    import Process
+    import Synchronization
+    import Testing
+    import Thread
+
+    @Suite(.serialized, .timeLimit(.minutes(1)))
+    struct `Process.Watch Tests` {
+        final class Lines: Sendable {
+            // SAFETY: a lock, because the watch thread writes lines while no executor runs tasks.
+            let written = Mutex<[Swift.String]>([])
+            let ended = Thread.Gate()
+
+            var all: [Swift.String] { written.withLock { $0 } }
+
+            func write(_ line: Swift.String) {
+                written.withLock { $0.append(line) }
+            }
+        }
+
+        static func touch(mebibytes: Swift.Int) -> [Swift.UInt8] {
+            [Swift.UInt8](repeating: 1, count: mebibytes * 1_048_576)
+        }
+
+        @Test
+        func `a step that grows memory is reported`() async {
+            let lines = Lines()
+            let held = await Process.Watch.measuring("growing", writing: lines.write) { Self.touch(mebibytes: 128) }
+            #expect(held.last == 1)
+            #expect(lines.all.count == 1)
+            #expect(lines.all.first?.hasPrefix("memory: growing took ") == true)
+        }
+
+        @Test
+        func `a step that does not grow memory is not reported`() async {
+            #expect(Self.touch(mebibytes: 256).last == 1)
+            let lines = Lines()
+            let answer = await Process.Watch.measuring("quiet", writing: lines.write) { 1 }
+            #expect(answer == 1)
+            #expect(lines.all == [])
+        }
+
+        @Test
+        func `a blocked executor is seen within the limit and the process is ended`() {
+            let executor = Thread.Executor()
+            let blocked = Thread.Gate()
+            let lines = Lines()
+            let watch = Process.Watch(writing: lines.write, ending: { lines.ended.open() })
+            watch.note("GET /noted")
+            Task(executorPreference: executor) { blocked.wait() }
+            watch.start(on: executor, every: .milliseconds(10), within: .milliseconds(50))
+            #expect(lines.ended.wait(timeout: .seconds(10)))
+            #expect(lines.all.first?.hasPrefix("watch: the executor ran no task for ") == true)
+            #expect(lines.all.first?.contains("answered last: GET /noted") == true)
+            watch.stop()
+            blocked.open()
+            executor.shutdown()
+        }
+
+        @Test
+        func `an answer that grows memory is reported with its line`() async {
+            let lines = Lines()
+            let watch = Process.Watch(writing: lines.write)
+            let held = await watch.answering("GET /large") { Self.touch(mebibytes: 512) }
+            #expect(held.last == 1)
+            #expect(lines.all.first?.hasSuffix("while answering GET /large") == true)
+        }
+
+        @Test
+        func `the report writes what the process holds and what is added to it`() async {
+            let lines = Lines()
+            let watch = Process.Watch(writing: lines.write)
+            let report = Task {
+                await watch.report(every: .seconds(60), clock: ContinuousClock(), adding: { "nothing lost" })
+            }
+            while lines.all.isEmpty { await Task.yield() }
+            report.cancel()
+            await report.value
+            #expect(lines.all.first?.hasPrefix("process: resident ") == true)
+            #expect(lines.all.first?.hasSuffix("; nothing lost") == true)
+        }
+    }
+
+#endif

@@ -81,6 +81,7 @@ let package = Package(
                     condition: .when(platforms: [.linux])
                 ),
                 .product(name: "ISO 9899 String", package: "iso-9899"),
+                .product(name: "Thread", package: "thread"),
                 .product(name: "Thread Event", package: "thread", condition: .when(traits: ["IO"])),
             ],
             path: "Sources/Process"
@@ -98,6 +99,7 @@ let package = Package(
                 .target(name: "Process"),
                 .target(name: "Process Interface"),
                 .product(name: "Path", package: "path"),
+                .product(name: "Thread", package: "thread"),
                 .product(
                     name: "Windows Kernel Process",
                     package: "windows",
