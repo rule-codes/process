@@ -20,6 +20,10 @@ extension Process.Spawn {
 
         public let timeout: Swift.Duration?
 
+        public let grace: Swift.Duration
+
+        public let group: Process.Spawn.Group
+
         public init(
             executable: Swift.String,
             arguments: [Swift.String] = [],
@@ -28,7 +32,9 @@ extension Process.Spawn {
             stdout: Process.Stream = .inherit,
             stderr: Process.Stream = .inherit,
             directory: Path::Path? = nil,
-            timeout: Swift.Duration? = nil
+            timeout: Swift.Duration? = nil,
+            grace: Swift.Duration = Self.grace,
+            group: Process.Spawn.Group = .inherited
         ) {
             self.executable = executable
             self.arguments = arguments
@@ -38,6 +44,13 @@ extension Process.Spawn {
             self.stderr = stderr
             self.directory = directory
             self.timeout = timeout
+            self.grace = grace
+            self.group = group
         }
     }
+}
+
+extension Process.Spawn.Configuration {
+
+    public static let grace: Swift.Duration = .seconds(5)
 }

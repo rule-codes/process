@@ -1,0 +1,153 @@
+#if !os(Windows)
+    internal import Kernel
+
+    extension Process.Spawn {
+        internal struct Child: Sendable {
+            internal let id: ISO.`9945`.Kernel.Process.ID
+            internal let grace: Swift.Duration
+            internal let group: Process.Spawn.Group
+        }
+    }
+
+    extension Process.Spawn.Child {
+        internal init(id: ISO.`9945`.Kernel.Process.ID, _ configuration: Process.Spawn.Configuration) {
+            self.init(id: id, grace: configuration.grace, group: configuration.group)
+        }
+
+        internal func signal(_ number: ISO.`9945`.Kernel.Signal.Number) {
+            switch group {
+            case .inherited:
+                do throws(ISO.`9945`.Kernel.Process.Error) {
+                    try Kernel.Process.Kill.kill(id, number)
+                } catch {
+
+                }
+
+            case .own:
+                do throws(ISO.`9945`.Kernel.Signal.Error) {
+                    try Kernel.Signal.Send.to(number, group: .init(_unchecked: Int32(id)))
+                } catch {
+
+                }
+            }
+        }
+
+        internal func reap() throws(Process.Error) -> Process.Status {
+            try Process.Handle(self).wait()
+        }
+    }
+#endif
+
+#if IO && !os(Windows)
+    internal import Kernel
+    internal import Kernel_Event
+    internal import Thread_Event
+
+    extension Process.Spawn.Child {
+        internal func output(
+            stdout: Kernel.Event.Registration?,
+            stderr: Kernel.Event.Registration?,
+            timeout: Swift.Duration?,
+            on events: Kernel.Event.Actor
+        ) async throws(Process.Error) -> Process.Output {
+            let (cancellation, signal) = AsyncStream.makeStream(of: Void.self)
+            let supervision = Task {
+                await supervise(stdout: stdout, stderr: stderr, timeout: timeout, on: events, until: cancellation)
+            }
+            let ending = await withTaskCancellationHandler {
+                await supervision.value
+            } onCancel: {
+                signal.finish()
+            }
+            let status = try reap()
+            if let failure = ending.failure { throw failure }
+            return Process.Output(
+                status: status,
+                stdout: ending.stdout,
+                stderr: ending.stderr,
+                expired: ending.expired
+            )
+        }
+
+        private func supervise(
+            stdout: Kernel.Event.Registration?,
+            stderr: Kernel.Event.Registration?,
+            timeout: Swift.Duration?,
+            on events: Kernel.Event.Actor,
+            until cancellation: AsyncStream<Void>
+        ) async -> Ending {
+            await withTaskGroup(of: Event.self) { group in
+                group.addTask { await exit(on: events) }
+                group.addTask {
+                    for await _ in cancellation {}
+                    return .cancelled
+                }
+                if let timeout { group.addTask { await Self.pause(timeout, then: .limit) } }
+                if let stdout { group.addTask { .drained(.stdout, await Self.drain(stdout)) } }
+                if let stderr { group.addTask { .drained(.stderr, await Self.drain(stderr)) } }
+
+                var ending = Ending(draining: (stdout == nil ? 0 : 1) + (stderr == nil ? 0 : 1))
+                while !ending.complete, let event = await group.next() {
+                    switch ending.take(event) {
+                    case .none: break
+                    case .kill: self.signal(.kill)
+
+                    case .terminate where grace > .zero:
+                        self.signal(.terminate)
+                        group.addTask { await Self.pause(grace, then: .overdue) }
+
+                    case .terminate: self.signal(.kill)
+                    }
+                }
+                group.cancelAll()
+                return ending
+            }
+        }
+
+        private func exit(on events: Kernel.Event.Actor) async -> Event {
+            do throws(Kernel.Event.Failure) {
+                try await events.wait(exit: id)
+                return .exited(nil)
+            } catch {
+                return .exited(error)
+            }
+        }
+
+        private static func pause(_ duration: Swift.Duration, then event: Event) async -> Event {
+            do {
+                try await Task.sleep(for: duration)
+            } catch {
+
+            }
+            return event
+        }
+
+        private static func drain(_ registration: Kernel.Event.Registration) async -> Result<[UInt8], Process.Error> {
+            var buffer: [UInt8] = []
+            var chunk = [UInt8](repeating: 0, count: 65_536)
+            while true {
+                let count: Swift.Int
+                do throws(Kernel.Event.Failure) {
+                    count = try await registration.perform(for: .read) { descriptor throws(Kernel.Event.Failure) -> Swift.Int? in
+                        do throws(ISO.`9945`.Kernel.IO.Read.Error) {
+                            return try chunk.withUnsafeMutableBufferPointer {
+                                (raw: inout UnsafeMutableBufferPointer<UInt8>) throws(ISO.`9945`.Kernel.IO.Read.Error) -> Swift.Int in
+                                try unsafe Swift.Int(
+                                    clamping: Kernel.IO.Read.read(descriptor, into: UnsafeMutableRawBufferPointer(raw))
+                                )
+                            }
+                        } catch .blocking(.wouldBlock) {
+                            return nil
+                        } catch {
+                            throw .right(.platform(error.code))
+                        }
+                    }
+                } catch {
+                    return .failure(.events(error))
+                }
+                guard count > 0 else { return .success(buffer) }
+                buffer.append(contentsOf: chunk.prefix(count))
+            }
+        }
+    }
+#endif

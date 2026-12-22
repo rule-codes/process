@@ -7,13 +7,16 @@
 
             public let id: ISO.`9945`.Kernel.Process.ID
 
+            private let child: Process.Spawn.Child
+
             private let descriptor: ISO.`9945`.Kernel.Descriptor
 
             internal init(
-                id: ISO.`9945`.Kernel.Process.ID,
+                _ child: Process.Spawn.Child,
                 descriptor: consuming ISO.`9945`.Kernel.Descriptor
             ) {
-                self.id = id
+                self.id = child.id
+                self.child = child
                 self.descriptor = descriptor
             }
         }
@@ -36,6 +39,7 @@
         }
 
         public func terminate() throws(Process.Error) {
+            guard child.group == .inherited else { return child.signal(.kill) }
             do throws(ISO.`9945`.Kernel.Process.Error) {
                 try Kernel.Process.Kill.kill(id, .kill)
             } catch {
@@ -44,7 +48,7 @@
         }
 
         public func wait() throws(Process.Error) -> Process.Status {
-            try Process.Handle(id: id).wait()
+            try child.reap()
         }
     }
 
@@ -64,7 +68,7 @@
             }
             try _addChdir(&actions, cwd: configuration.directory)
             let pid = try _spawnWithActions(configuration, actions: &actions)
-            return Process.Reader(id: pid, descriptor: try _closeWriteEnd(pipe))
+            return Process.Reader(Process.Spawn.Child(id: pid, configuration), descriptor: try _closeWriteEnd(pipe))
         }
     }
 #endif

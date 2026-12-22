@@ -89,7 +89,7 @@
             @Test(
                 .timeLimit(.minutes(1))
             )
-            func `timeout fires: sleep 30 with 1s timeout → .signaled(SIGKILL)`() throws {
+            func `timeout fires: sleep 30 with 1s timeout → .signaled(SIGTERM)`() throws {
                 let started = ContinuousClock().now
                 let output = try Process.Spawn.run(
                     Process.Spawn.Configuration(
@@ -104,7 +104,8 @@
                     Issue.record("expected .signaled, got \(output.status)")
                     return
                 }
-                #expect(signal == 9, "expected SIGKILL (9), got \(signal)")
+                #expect(signal == 15, "expected SIGTERM (15), got \(signal)")
+                #expect(output.expired)
 
                 #expect(elapsed < .seconds(5), "elapsed: \(elapsed)")
             }
@@ -121,6 +122,7 @@
                     )
                 )
                 #expect(output.status == .exited(code: 0))
+                #expect(!output.expired)
             }
 
             @Test(
@@ -143,7 +145,8 @@
                     Issue.record("expected .signaled, got \(output.status)")
                     return
                 }
-                #expect(signal == 9)
+                #expect(signal == 15)
+                #expect(output.expired)
                 #expect(elapsed < .seconds(5))
 
                 #expect(output.stdout != nil)
@@ -170,7 +173,8 @@
                     Issue.record("expected .signaled, got \(output.status)")
                     return
                 }
-                #expect(signal == 9)
+                #expect(signal == 15)
+                #expect(output.expired)
 
                 #expect(elapsed < .seconds(5), "elapsed: \(elapsed)")
 
@@ -204,7 +208,8 @@
                     Issue.record("expected .signaled, got \(output.status)")
                     return
                 }
-                #expect(signal == 9)
+                #expect(signal == 15)
+                #expect(output.expired)
                 #expect(elapsed >= .milliseconds(1500), "elapsed: \(elapsed)")
                 #expect(elapsed < .seconds(10), "elapsed: \(elapsed)")
             }

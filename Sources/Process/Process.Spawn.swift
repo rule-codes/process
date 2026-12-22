@@ -24,7 +24,7 @@ extension Process.Spawn {
             var actions = try _makeActions()
             let pid = try _spawnWithActions(configuration, actions: &actions)
 
-            return Process.Handle(id: pid)
+            return Process.Handle(Child(id: pid, configuration))
         #else
 
             let actions: Microsoft.Windows32.Kernel.Process.Spawn.Actions
@@ -134,6 +134,12 @@ extension Process.Spawn {
 }
 
 #if os(Windows)
+    extension Process.Output {
+        internal init(_ status: Process.Status, stdout: [UInt8]? = nil, stderr: [UInt8]? = nil) {
+            self.init(status: status, stdout: stdout, stderr: stderr, expired: status == .signaled(signal: 9))
+        }
+    }
+
     extension Process.Spawn {
         internal static func capture(
             _ configuration: Configuration,
@@ -151,7 +157,7 @@ extension Process.Spawn {
                 )
                 var capture = Capture(result: consume result, deadline: deadline, hooks: hooks)
                 defer { capture.cancel() }
-                return Process.Output(status: try capture.finish())
+                return Process.Output(try capture.finish())
 
             case (.pipe, .inherit):
                 var actions = try _makeActions()
@@ -166,7 +172,7 @@ extension Process.Spawn {
                 var capture = Capture(result: consume result, deadline: deadline, hooks: hooks)
                 defer { capture.cancel() }
                 let output = try capture.read(try _closeWriteEnd(pipe), stream: .stdout)
-                return Process.Output(status: try capture.finish(), stdout: output)
+                return Process.Output(try capture.finish(), stdout: output)
 
             case (.inherit, .pipe):
                 var actions = try _makeActions()
@@ -181,7 +187,7 @@ extension Process.Spawn {
                 var capture = Capture(result: consume result, deadline: deadline, hooks: hooks)
                 defer { capture.cancel() }
                 let output = try capture.read(try _closeWriteEnd(pipe), stream: .stderr)
-                return Process.Output(status: try capture.finish(), stderr: output)
+                return Process.Output(try capture.finish(), stderr: output)
 
             case (.pipe, .pipe):
                 var actions = try _makeActions()
@@ -203,7 +209,7 @@ extension Process.Spawn {
                 let captured = try capture.read(output, stream: .stdout)
                 let errors = try capture.collect()
                 return Process.Output(
-                    status: try capture.finish(),
+                    try capture.finish(),
                     stdout: captured,
                     stderr: errors
                 )
@@ -216,7 +222,9 @@ extension Process.Spawn {
 
     internal import Path
     internal import Kernel
+    internal import Kernel_Event
     internal import POSIX_Kernel_File
+    internal import Synchronization
     @_spi(Syscall) internal import ISO_9945_Kernel_Poll
 
     extension Process.Spawn {
@@ -251,17 +259,10 @@ extension Process.Spawn {
             try _addChdir(&actions, cwd: configuration.directory)
 
             let pid = try _spawnWithActions(configuration, actions: &actions)
-            let watchdog = try _armWatchdog(pid: pid, timeout: configuration.timeout)
-            let handle = Process.Handle(id: pid)
-            let status: Process.Status
-            do throws(Process.Error) {
-                status = try handle.wait()
-            } catch {
-                _disarmWatchdog(watchdog)
-                throw error
-            }
-            _disarmWatchdog(watchdog)
-            return Process.Output(status: status)
+            let child = Child(id: pid, configuration)
+            let watchdog = try _armWatchdog(child, timeout: configuration.timeout)
+            let (status, expired) = try _settle(child, watchdog)
+            return Process.Output(status: status, expired: expired)
         }
         internal static func _runWithStdoutPipe(
             _ configuration: Configuration
@@ -280,26 +281,19 @@ extension Process.Spawn {
 
             let pid = try _spawnWithActions(configuration, actions: &actions)
             let stdoutRead = try _closeWriteEnd(stdoutPipe)
-            let watchdog = try _armWatchdog(pid: pid, timeout: configuration.timeout)
+            let child = Child(id: pid, configuration)
+            let watchdog = try _armWatchdog(child, timeout: configuration.timeout)
 
             let captured: [UInt8]
             do throws(Process.Error) {
                 captured = try _drainBytes(stdoutRead)
             } catch {
-                _disarmWatchdog(watchdog)
+                _abandon(child, watchdog)
                 throw error
             }
 
-            let handle = Process.Handle(id: pid)
-            let status: Process.Status
-            do throws(Process.Error) {
-                status = try handle.wait()
-            } catch {
-                _disarmWatchdog(watchdog)
-                throw error
-            }
-            _disarmWatchdog(watchdog)
-            return Process.Output(status: status, stdout: captured, stderr: nil)
+            let (status, expired) = try _settle(child, watchdog)
+            return Process.Output(status: status, stdout: captured, expired: expired)
         }
         internal static func _runWithStderrPipe(
             _ configuration: Configuration
@@ -318,26 +312,19 @@ extension Process.Spawn {
 
             let pid = try _spawnWithActions(configuration, actions: &actions)
             let stderrRead = try _closeWriteEnd(stderrPipe)
-            let watchdog = try _armWatchdog(pid: pid, timeout: configuration.timeout)
+            let child = Child(id: pid, configuration)
+            let watchdog = try _armWatchdog(child, timeout: configuration.timeout)
 
             let captured: [UInt8]
             do throws(Process.Error) {
                 captured = try _drainBytes(stderrRead)
             } catch {
-                _disarmWatchdog(watchdog)
+                _abandon(child, watchdog)
                 throw error
             }
 
-            let handle = Process.Handle(id: pid)
-            let status: Process.Status
-            do throws(Process.Error) {
-                status = try handle.wait()
-            } catch {
-                _disarmWatchdog(watchdog)
-                throw error
-            }
-            _disarmWatchdog(watchdog)
-            return Process.Output(status: status, stdout: nil, stderr: captured)
+            let (status, expired) = try _settle(child, watchdog)
+            return Process.Output(status: status, stderr: captured, expired: expired)
         }
         internal static func _runWithBothPipes(
             _ configuration: Configuration
@@ -360,7 +347,8 @@ extension Process.Spawn {
             let pid = try _spawnWithActions(configuration, actions: &actions)
             let stdoutRead = try _closeWriteEnd(stdoutPipe)
             let stderrRead = try _closeWriteEnd(stderrPipe)
-            let watchdog = try _armWatchdog(pid: pid, timeout: configuration.timeout)
+            let child = Child(id: pid, configuration)
+            let watchdog = try _armWatchdog(child, timeout: configuration.timeout)
 
             let drained: (stdout: [UInt8], stderr: [UInt8])
             do throws(Process.Error) {
@@ -369,23 +357,16 @@ extension Process.Spawn {
                     stderr: stderrRead
                 )
             } catch {
-                _disarmWatchdog(watchdog)
+                _abandon(child, watchdog)
                 throw error
             }
 
-            let handle = Process.Handle(id: pid)
-            let status: Process.Status
-            do throws(Process.Error) {
-                status = try handle.wait()
-            } catch {
-                _disarmWatchdog(watchdog)
-                throw error
-            }
-            _disarmWatchdog(watchdog)
+            let (status, expired) = try _settle(child, watchdog)
             return Process.Output(
                 status: status,
                 stdout: drained.stdout,
-                stderr: drained.stderr
+                stderr: drained.stderr,
+                expired: expired
             )
         }
     }
@@ -440,7 +421,14 @@ extension Process.Spawn {
                     guard let path = unsafe vectorPtr[0] else {
                         preconditionFailure("spawn vector always contains the executable path")
                     }
-                    return try unsafe ISO.`9945`.Kernel.Process.Spawn.spawn(path: path, argv: vectorPtr + 1, envp: envpPtr, actions: actions, isolation: isolated ? .isolated : .inherited)
+                    return try unsafe ISO.`9945`.Kernel.Process.Spawn.spawn(
+                        path: path,
+                        argv: vectorPtr + 1,
+                        envp: envpPtr,
+                        actions: actions,
+                        isolation: isolated ? .isolated : .inherited,
+                        group: configuration.group == .own ? .same : nil
+                    )
                 }
             } catch {
                 switch error {
@@ -596,37 +584,58 @@ extension Process.Spawn {
 
     extension Process.Spawn {
         internal static func _armWatchdog(
-            pid: ISO.`9945`.Kernel.Process.ID,
+            _ child: Child,
             timeout: Swift.Duration?
         ) throws(Process.Error) -> Watchdog {
-            guard let timeout else {
-                return Watchdog()
-            }
-
-            let pipe = try _makePipe()
-            let shutdown = ISO.`9945`.Kernel.Poll.Entry(pipe.read, requested: [.input])
-            let timeoutMs = _durationToPollMilliseconds(timeout)
-
-            let thread: ISO.`9945`.Kernel.Thread.Handle
-            do throws(ISO.`9945`.Kernel.Thread.Error) {
-                thread = try Kernel.Thread.create {
-                    _watchdogBody(shutdown: shutdown, pid: pid, timeoutMilliseconds: timeoutMs)
-                }
-            } catch {
-                throw .capture(_threadErrorCode(error))
-            }
-
             var watchdog = Watchdog()
-            watchdog.thread = consume thread
-            watchdog.shutdown = consume pipe
+            guard let timeout else { return watchdog }
+
+            do throws(Process.Error) {
+                let pipe = try _makePipe()
+                let shutdown = ISO.`9945`.Kernel.Poll.Entry(pipe.read, requested: [.input])
+                let limit = watchdog.limit
+                do throws(ISO.`9945`.Kernel.Thread.Error) {
+                    watchdog.thread = try Kernel.Thread.create {
+                        _watchdogBody(shutdown: shutdown, child: child, timeout: timeout, limit: limit)
+                    }
+                } catch {
+                    throw .capture(_threadErrorCode(error))
+                }
+                watchdog.shutdown = consume pipe
+            } catch {
+                _abandon(child, watchdog)
+                throw error
+            }
             return watchdog
         }
-        internal static func _disarmWatchdog(_ watchdog: consuming Watchdog) {
+        internal static func _settle(
+            _ child: Child,
+            _ watchdog: consuming Watchdog
+        ) throws(Process.Error) -> (status: Process.Status, expired: Swift.Bool) {
+            do throws(ISO.`9945`.Kernel.Process.Error) {
+                try Kernel.Process.Wait.exit(of: child.id)
+            } catch {
+                _ = _disarmWatchdog(watchdog)
+                throw .wait(error)
+            }
+            let expired = _disarmWatchdog(watchdog)
+            return (try child.reap(), expired)
+        }
+        internal static func _abandon(_ child: Child, _ watchdog: consuming Watchdog) {
+            child.signal(.kill)
+            do throws(Process.Error) {
+                _ = try _settle(child, watchdog)
+            } catch {
+
+            }
+        }
+        internal static func _disarmWatchdog(_ watchdog: consuming Watchdog) -> Swift.Bool {
+            let limit = watchdog.limit
             let threadOpt: ISO.`9945`.Kernel.Thread.Handle? = consume watchdog.thread
             let shutdownOpt: ISO.`9945`.Kernel.Pipe.Descriptors? = consume watchdog.shutdown
 
             guard let thread = consume threadOpt, let shutdown = consume shutdownOpt else {
-                return
+                return false
             }
 
             _writeWakeByte(shutdown.write)
@@ -637,28 +646,51 @@ extension Process.Spawn {
 
             }
             _ = consume shutdown
+            return limit.expired.load(ordering: .acquiring)
         }
         internal static func _watchdogBody(
             shutdown: ISO.`9945`.Kernel.Poll.Entry,
-            pid: ISO.`9945`.Kernel.Process.ID,
-            timeoutMilliseconds: Int32
+            child: Child,
+            timeout: Swift.Duration,
+            limit: Watchdog.Limit
         ) {
             var entries = [shutdown]
-            var ready = 0
-            polling: while true {
-                do throws(Error::Error) {
-                    ready = try Int(clamping: Kernel.Poll.poll(&entries, timeout: timeoutMilliseconds))
-                    break polling
+            guard _elapsed(timeout, before: &entries) == true else { return }
+            guard !_exited(child) else { return child.signal(.kill) }
+
+            limit.expired.store(true, ordering: .releasing)
+            if child.grace > .zero {
+                child.signal(.terminate)
+                do throws(Kernel.Process.Descriptor.Error) {
+                    let exit = Kernel.Descriptor(try Kernel.Process.Descriptor.create(pid: child.id))
+                    entries.append(ISO.`9945`.Kernel.Poll.Entry(exit, requested: [.input]))
+                    _ = _elapsed(child.grace, before: &entries)
+                    _ = consume exit
                 } catch {
-                    if !error.code.isInterrupted { return }
+                    _ = _elapsed(child.grace, before: &entries)
                 }
             }
-
-            if ready == 0 {
-                do throws(ISO.`9945`.Kernel.Process.Error) {
-                    try Kernel.Process.Kill.kill(pid, .kill)
+            child.signal(.kill)
+        }
+        internal static func _exited(_ child: Child) -> Swift.Bool {
+            do throws(ISO.`9945`.Kernel.Process.Error) {
+                return try Kernel.Process.Wait.exit(of: child.id, options: .no.hang)
+            } catch {
+                return false
+            }
+        }
+        internal static func _elapsed(
+            _ duration: Swift.Duration,
+            before entries: inout [ISO.`9945`.Kernel.Poll.Entry]
+        ) -> Swift.Bool? {
+            let end = ContinuousClock.now + duration
+            while true {
+                do throws(Error::Error) {
+                    let remaining = _durationToPollMilliseconds(end - ContinuousClock.now)
+                    guard try Kernel.Poll.poll(&entries, timeout: remaining) == .zero else { return false }
+                    if ContinuousClock.now >= end { return true }
                 } catch {
-
+                    if !error.code.isInterrupted { return nil }
                 }
             }
         }

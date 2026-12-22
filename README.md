@@ -30,6 +30,14 @@ Licence: AGPL 3.0 only, or the [commercial licence](https://rule.codes/licence),
 - watchOS 27
 - visionOS 27
 
+## Stopping a program
+
+A program that reaches its `timeout`, or whose task is cancelled while it awaits `Process.Spawn.output(of:)` (trait `IO`), is asked to stop with SIGTERM and killed after its `grace`, 5 seconds unless set. A `grace` of zero kills at once. The call returns only once the program has ended, so a timeout may take `timeout` plus `grace`; the output then says `expired`. A cancelled call throws `Process.Error.cancelled`.
+
+With `group: .own` the program leads a process group of its own and the whole group is stopped. Ctrl-C in the terminal then no longer reaches it.
+
+On Windows there is no such signal: a timeout ends the program and everything it started at once, and `grace` and `group` have no effect.
+
 ## Interface
 
 ### Process
@@ -45,6 +53,7 @@ Licence: AGPL 3.0 only, or the [commercial licence](https://rule.codes/licence),
 - `Process.Spawn` (enum)
 - `Process.Spawn.Configuration` (struct)
 - `Process.Spawn.Executable` (enum)
+- `Process.Spawn.Group` (enum)
 - `Process.Status` (enum)
 - `Process.Stream` (enum)
 - `Process.Usage` (struct)

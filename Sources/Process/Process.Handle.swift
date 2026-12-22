@@ -1,12 +1,5 @@
 #if !os(Windows)
     public import Kernel
-    internal import Kernel_Event
-#endif
-
-#if IO
-    #if !os(Windows)
-        internal import Thread_Event
-    #endif
 #endif
 
 #if os(Windows)
@@ -19,6 +12,12 @@ extension Process {
         #if !os(Windows)
 
             public let id: ISO.`9945`.Kernel.Process.ID
+
+            @usableFromInline
+            internal let grace: Swift.Duration
+
+            @usableFromInline
+            internal let group: Process.Spawn.Group
         #else
 
             @usableFromInline
@@ -29,8 +28,14 @@ extension Process {
 
         #if !os(Windows)
             @usableFromInline
-            internal init(id: ISO.`9945`.Kernel.Process.ID) {
+            internal init(
+                id: ISO.`9945`.Kernel.Process.ID,
+                grace: Swift.Duration = Process.Spawn.Configuration.grace,
+                group: Process.Spawn.Group = .inherited
+            ) {
                 self.id = id
+                self.grace = grace
+                self.group = group
             }
         #else
 
@@ -77,20 +82,20 @@ extension Process.Handle {
     #endif
 }
 
+#if !os(Windows)
+    extension Process.Handle {
+        internal init(_ child: Process.Spawn.Child) {
+            self.init(id: child.id, grace: child.grace, group: child.group)
+        }
+    }
+#endif
+
 #if IO && !os(Windows)
     extension Process.Handle {
 
         public consuming func wait() async throws(Process.Error) -> Process.Status {
-            do throws(Kernel.Event.Failure) {
-                try await Kernel.Event.Actor.shared().wait(exit: id)
-            } catch {
-                throw .events(error)
-            }
-            return try reap(consume self)
+            let child = Process.Spawn.Child(id: id, grace: grace, group: group)
+            return try await child.output(stdout: nil, stderr: nil, timeout: nil, on: try Process.Spawn._events()).status
         }
-    }
-
-    private func reap(_ handle: consuming Process.Handle) throws(Process.Error) -> Process.Status {
-        try handle.wait()
     }
 #endif

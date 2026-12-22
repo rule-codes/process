@@ -34,6 +34,8 @@ extension Process {
 
         case platformUnsupported
 
+        case cancelled
+
         #if IO && !os(Windows)
             case events(Kernel.Event.Failure)
         #endif
