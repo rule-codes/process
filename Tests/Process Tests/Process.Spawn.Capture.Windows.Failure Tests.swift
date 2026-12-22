@@ -15,7 +15,7 @@
         func `reader creation failure cancels and waits the owned root`() throws(Process.Error) {
             let waited = Observation()
             var hooks = Process.Spawn.Capture.Hooks()
-            hooks.launch = { _ throws(Microsoft.Windows.`32`.Kernel.Thread.Error) in
+            hooks.launch = { _ throws(Microsoft.Windows32.Kernel.Thread.Error) in
                 throw .create(.init(code: .win32(8)))
             }
             hooks.waited = { outcome in
@@ -126,7 +126,7 @@
         {
             let waited = Observation()
             var hooks = Process.Spawn.Capture.Hooks()
-            hooks.termination = { _ throws(Microsoft.Windows.`32`.Kernel.Process.Error) in throw .wait(.win32(5)) }
+            hooks.termination = { _ throws(Microsoft.Windows32.Kernel.Process.Error) in throw .wait(.win32(5)) }
             hooks.waited = { outcome in
                 let result = Result<Process.Status, Process.Error>(catching: outcome)
                 waited.result.withLock { $0 = result }

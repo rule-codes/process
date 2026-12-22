@@ -160,7 +160,7 @@ extension Process.Spawn.Executable {
             return units.withUnsafeBufferPointer {
                 (buffer: UnsafeBufferPointer<UInt16>) -> Bool in
                 guard let base = buffer.baseAddress else { return false }
-                guard let attributes = unsafe Microsoft.Windows.`32`.Kernel.File.getAttributes(path: base)
+                guard let attributes = unsafe Microsoft.Windows32.Kernel.File.getAttributes(path: base)
                 else {
                     return false
                 }

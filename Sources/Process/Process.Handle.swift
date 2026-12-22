@@ -22,7 +22,7 @@ extension Process {
         #else
 
             @usableFromInline
-            internal var _spawnResult: Microsoft.Windows.`32`.Kernel.Process.Spawn.Result
+            internal var _spawnResult: Microsoft.Windows32.Kernel.Process.Spawn.Result
 
             public let id: UInt32
         #endif
@@ -35,7 +35,7 @@ extension Process {
         #else
 
             @usableFromInline
-            internal init(processInfo: consuming Microsoft.Windows.`32`.Kernel.Process.Spawn.Result) {
+            internal init(processInfo: consuming Microsoft.Windows32.Kernel.Process.Spawn.Result) {
 
                 self.id = processInfo.processID
                 self._spawnResult = consume processInfo
@@ -66,9 +66,9 @@ extension Process.Handle {
 
         public consuming func wait() throws(Process.Error) -> Process.Status {
 
-            do throws(Microsoft.Windows.`32`.Kernel.Process.Error) {
-                try Microsoft.Windows.`32`.Kernel.Process.wait(self._spawnResult.processHandle)
-                let exitCode = try Microsoft.Windows.`32`.Kernel.Process.Exit.code(of: self._spawnResult.processHandle)
+            do throws(Microsoft.Windows32.Kernel.Process.Error) {
+                try Microsoft.Windows32.Kernel.Process.wait(self._spawnResult.processHandle)
+                let exitCode = try Microsoft.Windows32.Kernel.Process.Exit.code(of: self._spawnResult.processHandle)
                 return .exited(code: Int32(bitPattern: exitCode))
             } catch {
                 throw .wait(error)

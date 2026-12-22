@@ -8,11 +8,11 @@
             private let deadline: Deadline
             private let hooks: Hooks
             private let drain = _Drain()
-            private var reader: Microsoft.Windows.`32`.Kernel.Thread.Handle?
-            private var descriptor: Microsoft.Windows.`32`.Kernel.Descriptor?
+            private var reader: Microsoft.Windows32.Kernel.Thread.Handle?
+            private var descriptor: Microsoft.Windows32.Kernel.Descriptor?
 
             internal init(
-                result: consuming Microsoft.Windows.`32`.Kernel.Process.Spawn.Result,
+                result: consuming Microsoft.Windows32.Kernel.Process.Spawn.Result,
                 deadline: Deadline,
                 hooks: Hooks
             ) {
@@ -25,12 +25,12 @@
 
     extension Process.Spawn.Capture {
         internal mutating func start(
-            _ descriptor: consuming Microsoft.Windows.`32`.Kernel.Descriptor
+            _ descriptor: consuming Microsoft.Windows32.Kernel.Descriptor
         ) throws(Process.Error) {
             let raw = descriptor._rawValue
             let drain = self.drain
             let read = hooks.read
-            do throws(Microsoft.Windows.`32`.Kernel.Thread.Error) {
+            do throws(Microsoft.Windows32.Kernel.Thread.Error) {
                 reader = try hooks.launch {
                     drain.result = read(raw, .stderr)
                 }
@@ -45,7 +45,7 @@
         }
 
         internal func read(
-            _ descriptor: consuming Microsoft.Windows.`32`.Kernel.Descriptor,
+            _ descriptor: consuming Microsoft.Windows32.Kernel.Descriptor,
             stream: Process.Spawn._StdioSlot
         ) throws(Process.Error) -> [UInt8] {
             let result = hooks.read(descriptor._rawValue, stream)
@@ -83,7 +83,7 @@
         private mutating func join() {
             let reader = self.reader
             self.reader = nil
-            do throws(Microsoft.Windows.`32`.Kernel.Thread.Error) {
+            do throws(Microsoft.Windows32.Kernel.Thread.Error) {
                 try reader?.join()
             } catch {
 

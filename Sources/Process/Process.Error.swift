@@ -21,9 +21,9 @@ extension Process {
 
             case wait(ISO.`9945`.Kernel.Process.Error)
         #else
-            case spawn(Microsoft.Windows.`32`.Kernel.Process.Error)
+            case spawn(Microsoft.Windows32.Kernel.Process.Error)
 
-            case wait(Microsoft.Windows.`32`.Kernel.Process.Error)
+            case wait(Microsoft.Windows32.Kernel.Process.Error)
         #endif
 
         case unrecognizedStatus
