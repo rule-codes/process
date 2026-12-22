@@ -146,7 +146,7 @@ extension Process.Spawn.Executable {
         #endif
         while let entry = iterator.next() {
             do throws(UTF8.ValidationError) {
-                guard _environmentNamesMatch(try Swift.String(entry.name)[...], name) else { continue }
+                guard _environmentNamesMatch(Substring(try Swift.String(entry.name)), name) else { continue }
                 return try Swift.String(entry.value)
             } catch {
                 continue
