@@ -50,7 +50,7 @@
             let directory = text(output.stdout).split(separator: "\n").joined()
             try #require(directory.hasPrefix("/tmp/process-output-"))
             let result: Result<Void, any Swift.Error>
-            do {
+            do throws(any Swift.Error) {
                 try await body(directory)
                 result = .success(())
             } catch {
