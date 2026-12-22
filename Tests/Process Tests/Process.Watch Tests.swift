@@ -70,11 +70,15 @@
         @Test
         func `the report writes what the process holds and what is added to it`() async {
             let lines = Lines()
-            let watch = Process.Watch(writing: lines.write)
+            let (written, signal) = AsyncStream.makeStream(of: Void.self)
+            let watch = Process.Watch(writing: { line in
+                lines.write(line)
+                signal.yield()
+            })
             let report = Task {
                 await watch.report(every: .seconds(60), clock: ContinuousClock(), adding: { "nothing lost" })
             }
-            while lines.all.isEmpty { await Task.yield() }
+            for await _ in written { break }
             report.cancel()
             await report.value
             #expect(lines.all.first?.hasPrefix("process: resident ") == true)

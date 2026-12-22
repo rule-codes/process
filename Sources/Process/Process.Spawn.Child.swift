@@ -48,11 +48,12 @@
             stdout: Kernel.Event.Registration?,
             stderr: Kernel.Event.Registration?,
             timeout: Swift.Duration?,
-            on events: Kernel.Event.Actor
+            on events: Kernel.Event.Actor,
+            clock: some Swift.Clock<Swift.Duration>
         ) async throws(Process.Error) -> Process.Output {
             let (cancellation, signal) = AsyncStream.makeStream(of: Void.self)
             let supervision = Task {
-                await supervise(stdout: stdout, stderr: stderr, timeout: timeout, on: events, until: cancellation)
+                await supervise(stdout: stdout, stderr: stderr, timeout: timeout, on: events, clock: clock, until: cancellation)
             }
             let ending = await withTaskCancellationHandler {
                 await supervision.value
@@ -74,6 +75,7 @@
             stderr: Kernel.Event.Registration?,
             timeout: Swift.Duration?,
             on events: Kernel.Event.Actor,
+            clock: some Swift.Clock<Swift.Duration>,
             until cancellation: AsyncStream<Void>
         ) async -> Ending {
             await withTaskGroup(of: Event.self) { group in
@@ -82,7 +84,7 @@
                     for await _ in cancellation {}
                     return .cancelled
                 }
-                if let timeout { group.addTask { await Self.pause(timeout, then: .limit) } }
+                if let timeout { group.addTask { await Self.pause(timeout, on: clock, then: .limit) } }
                 if let stdout { group.addTask { .drained(.stdout, await Self.drain(stdout)) } }
                 if let stderr { group.addTask { .drained(.stderr, await Self.drain(stderr)) } }
 
@@ -94,7 +96,7 @@
 
                     case .terminate where grace > .zero:
                         self.signal(.terminate)
-                        group.addTask { await Self.pause(grace, then: .overdue) }
+                        group.addTask { await Self.pause(grace, on: clock, then: .overdue) }
 
                     case .terminate: self.signal(.kill)
                     }
@@ -113,9 +115,13 @@
             }
         }
 
-        private static func pause(_ duration: Swift.Duration, then event: Event) async -> Event {
+        private static func pause(
+            _ duration: Swift.Duration,
+            on clock: some Swift.Clock<Swift.Duration>,
+            then event: Event
+        ) async -> Event {
             do {
-                try await Task.sleep(for: duration)
+                try await clock.sleep(for: duration)
             } catch {
 
             }

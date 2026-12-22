@@ -95,7 +95,7 @@ extension Process.Handle {
 
         public consuming func wait() async throws(Process.Error) -> Process.Status {
             let child = Process.Spawn.Child(id: id, grace: grace, group: group)
-            return try await child.output(stdout: nil, stderr: nil, timeout: nil, on: try Process.Spawn._events()).status
+            return try await child.output(stdout: nil, stderr: nil, timeout: nil, on: try Process.Spawn._events(), clock: ContinuousClock()).status
         }
     }
 #endif

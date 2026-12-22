@@ -6,7 +6,8 @@
     extension Process.Spawn {
 
         public static func output(
-            of configuration: Configuration
+            of configuration: Configuration,
+            clock: some Swift.Clock<Swift.Duration> = ContinuousClock()
         ) async throws(Process.Error) -> Process.Output {
             guard configuration.stdin == .inherit else { throw .streamPolicyUnsupported }
             guard !Task.isCancelled else { throw .cancelled }
@@ -31,7 +32,8 @@
                 stdout: captured.stdout,
                 stderr: captured.stderr,
                 timeout: configuration.timeout,
-                on: events
+                on: events,
+                clock: clock
             )
         }
 
