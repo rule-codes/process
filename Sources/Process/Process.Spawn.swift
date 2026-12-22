@@ -96,40 +96,11 @@ extension Process.Spawn {
         }
     #endif
     internal static func _flattenEnvironment(
-        _ environment: [Swift.String: Swift.String]?
+        _ environment: [Swift.String: Swift.String]
     ) -> [Swift.String] {
-        guard let environment else {
-            return _inheritedEnvironment()
-        }
-        return environment.sorted { $0.key < $1.key }.map { key, value in
+        environment.sorted { $0.key < $1.key }.map { key, value in
             "\(key)=\(value)"
         }
-    }
-    internal static func _inheritedEnvironment() -> [Swift.String] {
-        var result: [Swift.String] = []
-        #if os(Windows)
-            guard var iterator = Kernel.Environment.entries() else {
-                return result
-            }
-        #else
-            var iterator = Kernel.Environment.entries()
-        #endif
-        while let entry = iterator.next() {
-            #if os(Windows)
-                result.append("\(Swift.String(entry.name))=\(Swift.String(entry.value))")
-            #else
-                let name: Swift.String
-                let value: Swift.String
-                do throws(UTF8.ValidationError) {
-                    name = try Swift.String(entry.name)
-                    value = try Swift.String(entry.value)
-                } catch {
-                    continue
-                }
-                result.append("\(name)=\(value)")
-            #endif
-        }
-        return result
     }
 }
 
@@ -434,7 +405,8 @@ extension Process.Spawn.Executable {
             }
 
             let vector = try _spawnVector(configuration)
-            let envp = _flattenEnvironment(configuration.environment)
+            let environment = configuration.environment
+            let envp = environment.map(_flattenEnvironment) ?? []
             do throws(Path.String.Error<ISO.`9945`.Kernel.Process.Error>) {
                 return try unsafe Path.scope.array(vector, envp) {
                     (
@@ -447,7 +419,7 @@ extension Process.Spawn.Executable {
                     return try unsafe ISO.`9945`.Kernel.Process.Spawn.spawn(
                         path: path,
                         argv: vectorPtr + 1,
-                        envp: envpPtr,
+                        envp: environment == nil ? nil : envpPtr,
                         actions: actions,
                         isolation: isolated ? .isolated : .inherited,
                         group: configuration.group == .own ? .same : nil
