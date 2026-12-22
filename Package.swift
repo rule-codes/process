@@ -36,6 +36,7 @@ let package = Package(
         .package(url: "https://github.com/rule-codes/iso-9899", branch: "main", traits: ["String"]),
         .package(url: "https://github.com/rule-codes/iso-9945", branch: "main"),
         .package(url: "https://github.com/rule-codes/interface", branch: "main"),
+        .package(url: "https://github.com/rule-codes/standard-library-extensions", branch: "main"),
     ],
     targets: [
         .target(
@@ -81,6 +82,7 @@ let package = Package(
                     condition: .when(platforms: [.linux])
                 ),
                 .product(name: "ISO 9899 String", package: "iso-9899"),
+                .product(name: "Standard Library Extensions", package: "standard-library-extensions"),
                 .product(name: "Thread", package: "thread"),
                 .product(name: "Thread Event", package: "thread", condition: .when(traits: ["IO"])),
             ],
@@ -91,6 +93,7 @@ let package = Package(
             dependencies: [
                 .target(name: "Process"),
                 .product(name: "Interface", package: "interface", condition: .when(traits: ["Interface"])),
+                .product(name: "Path", package: "path", condition: .when(traits: ["Interface"])),
             ]
         ),
         .testTarget(

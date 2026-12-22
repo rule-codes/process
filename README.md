@@ -60,10 +60,15 @@ On Windows there is no such signal: a timeout ends the program and everything it
 
 ### Process_Interface
 
+- `Process.Program` (struct)
 - `Process.Running` (struct)
 - `Process.Running.Interface` (protocol)
 
 ## Operations
+
+### `Process.Program`
+
+- `run(_:in:streams:)`
 
 ### `Process.Running`
 
