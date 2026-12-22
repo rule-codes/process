@@ -101,8 +101,8 @@ extension Process.Spawn {
         guard let environment else {
             return _inheritedEnvironment()
         }
-        return environment.keys.sorted().map { key in
-            "\(key)=\(environment[key] ?? "")"
+        return environment.sorted { $0.key < $1.key }.map { key, value in
+            "\(key)=\(value)"
         }
     }
     internal static func _inheritedEnvironment() -> [Swift.String] {
@@ -463,21 +463,16 @@ extension Process.Spawn.Executable {
                 }
             }
         }
-        internal static func _closeErrorCode(
-            _ error: ISO.`9945`.Kernel.Close.Error
-        ) -> Error::Error.Code {
-            switch error {
-            case .handle(let e): return e.code
-            case .platform(let e): return e.code
-            }
-        }
         internal static func _closeWriteEnd(
             _ pipe: consuming ISO.`9945`.Kernel.Pipe.Descriptors
         ) throws(Process.Error) -> ISO.`9945`.Kernel.Descriptor {
             do throws(ISO.`9945`.Kernel.Close.Error) {
                 return try ISO.`9945`.Kernel.Pipe.Close.write(pipe)
             } catch {
-                throw .capture(_closeErrorCode(error))
+                switch error {
+                case .handle(let failure): throw .capture(failure.code)
+                case .platform(let failure): throw .capture(failure.code)
+                }
             }
         }
         internal static func _drainBytes(
@@ -622,7 +617,11 @@ extension Process.Spawn.Executable {
                         _watchdogBody(shutdown: shutdown, child: child, timeout: timeout, limit: limit)
                     }
                 } catch {
-                    throw .capture(_threadErrorCode(error))
+                    switch error {
+                    case .create(let code), .attributes(let code), .stack(let code), .scheduling(let code),
+                        .join(let code), .detach(let code), .keyCreate(let code), .keySet(let code):
+                        throw .capture(code)
+                    }
                 }
                 watchdog.shutdown = consume pipe
             } catch {
@@ -725,20 +724,6 @@ extension Process.Spawn.Executable {
                 } catch {
 
                 }
-            }
-        }
-        internal static func _threadErrorCode(
-            _ error: ISO.`9945`.Kernel.Thread.Error
-        ) -> Error::Error.Code {
-            switch error {
-            case .create(let code): return code
-            case .attributes(let code): return code
-            case .stack(let code): return code
-            case .scheduling(let code): return code
-            case .join(let code): return code
-            case .detach(let code): return code
-            case .keyCreate(let code): return code
-            case .keySet(let code): return code
             }
         }
         internal static func _durationToPollMilliseconds(_ duration: Swift.Duration) -> Int32 {

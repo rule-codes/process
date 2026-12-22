@@ -99,3 +99,8 @@ extension Process.Handle {
         }
     }
 #endif
+
+#if !os(Windows)
+    extension Process.Handle: Swift.Equatable {}
+    extension Process.Handle: Swift.Hashable {}
+#endif

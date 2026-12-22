@@ -33,3 +33,5 @@ extension Process.Output {
         self.expired = expired
     }
 }
+
+extension Process.Output: Swift.Hashable {}

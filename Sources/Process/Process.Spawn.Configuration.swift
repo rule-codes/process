@@ -54,3 +54,6 @@ extension Process.Spawn.Configuration {
 
     public static let grace: Swift.Duration = .seconds(5)
 }
+
+extension Process.Spawn.Configuration: Swift.Equatable {}
+extension Process.Spawn.Configuration: Swift.Hashable {}
