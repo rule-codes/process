@@ -110,10 +110,27 @@ extension Process.Spawn.Executable {
         @usableFromInline
         internal static func _searchPath(_ name: Swift.String) -> Swift.String? {
             guard let path = _environmentValue("PATH") else { return nil }
+            return _search(name, in: path)
+        }
+
+        package static func resolve(
+            _ executable: Swift.String,
+            in list: Swift.String
+        ) throws(Process.Error) -> Swift.String {
+            if _containsSeparator(executable) {
+                return executable
+            }
+            if let resolved = _search(executable, in: list) {
+                return resolved
+            }
+            throw .executableNotFound(executable)
+        }
+
+        private static func _search(_ name: Swift.String, in list: Swift.String) -> Swift.String? {
             let extensions = _extensions()
 
             let hasExtension = name.utf16.contains(0x2E)
-            for directory in _splitSearchList(path) where !directory.isEmpty {
+            for directory in _splitSearchList(list) where !directory.isEmpty {
                 let base: Swift.String
                 if directory.hasSuffix("\\") || directory.hasSuffix("/") {
                     base = Swift.String(directory) + name

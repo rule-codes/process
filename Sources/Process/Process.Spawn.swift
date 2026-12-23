@@ -128,6 +128,21 @@ extension Process.Spawn.Executable {
 }
 
 #if os(Windows)
+    extension Process.Spawn {
+        package static func environment() -> [Swift.String: Swift.String] {
+            var environment: [Swift.String: Swift.String] = [:]
+            guard var iterator = Kernel.Environment.entries() else { return environment }
+            while let entry = iterator.next() {
+                do throws(UTF8.ValidationError) {
+                    environment[try Swift.String(entry.name)] = try Swift.String(entry.value)
+                } catch {
+                    continue
+                }
+            }
+            return environment
+        }
+    }
+
     extension Process.Output {
         internal init(_ status: Process.Status, stdout: [UInt8]? = nil, stderr: [UInt8]? = nil) {
             self.init(status: status, stdout: stdout, stderr: stderr, expired: status == .signaled(signal: 9))
