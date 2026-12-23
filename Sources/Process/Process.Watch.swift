@@ -91,8 +91,7 @@ extension Process.Watch {
         let before = Process.Usage.current
         let answered = await answer()
         guard let before, let after = Process.Usage.current else { return answered }
-        let grew = Swift.UInt(after.resident) >= Swift.UInt(before.resident) + Self.grown
-        guard grew || Swift.UInt(after.peak) > Swift.UInt(before.peak) else { return answered }
+        guard Self.grew(from: before, to: after) || Self.raised(from: before, to: after) else { return answered }
         write("memory: \(Self.change(from: before, to: after)), while answering \(line)")
         return answered
     }
@@ -107,9 +106,9 @@ extension Process.Watch {
         let result = await body()
         guard let before, let after = Process.Usage.current else { return result }
         let took = ContinuousClock.now - at
-        let grew = Swift.UInt(after.resident) >= Swift.UInt(before.resident) + Self.grown
-        let raised = Swift.UInt(after.peak) > Swift.UInt(before.peak)
-        guard grew || raised || took >= Self.late else { return result }
+        guard
+            Self.grew(from: before, to: after) || Self.raised(from: before, to: after) || took >= Self.late
+        else { return result }
         write("memory: \(step) took \(took); \(Self.change(from: before, to: after)); \(Self.pressure())")
         return result
     }
@@ -138,10 +137,23 @@ extension Process.Watch {
         end()
     }
 
+    static func grew(from before: Process.Usage, to after: Process.Usage) -> Swift.Bool {
+        guard let earlier = before.resident, let later = after.resident else { return false }
+        return Swift.UInt(later) >= Swift.UInt(earlier) + Self.grown
+    }
+
+    static func raised(from before: Process.Usage, to after: Process.Usage) -> Swift.Bool {
+        guard let earlier = before.peak, let later = after.peak else { return false }
+        return later > earlier
+    }
+
     static func change(from before: Process.Usage, to after: Process.Usage) -> Swift.String {
-        let mebibyte: Swift.UInt = 1_048_576
-        return "resident \(Swift.UInt(before.resident) / mebibyte) to \(Swift.UInt(after.resident) / mebibyte) MiB, "
-            + "at most \(Swift.UInt(before.peak) / mebibyte) to \(Swift.UInt(after.peak) / mebibyte) MiB"
+        "resident \(mebibytes(before.resident)) to \(mebibytes(after.resident)) MiB, "
+            + "at most \(mebibytes(before.peak)) to \(mebibytes(after.peak)) MiB"
+    }
+
+    static func mebibytes(_ bytes: Cardinal?) -> Swift.String {
+        bytes.map { "\(Swift.UInt($0) / 1_048_576)" } ?? "unknown"
     }
 
     static func pressure() -> Swift.String {
@@ -155,8 +167,8 @@ extension Process.Watch {
 
     static func usage() -> Swift.String {
         guard let usage = Process.Usage.current else { return "what the process holds is not known on this platform" }
-        let mebibyte: Swift.UInt = 1_048_576
-        return "resident \(Swift.UInt(usage.resident) / mebibyte) MiB, at most \(Swift.UInt(usage.peak) / mebibyte) MiB, "
-            + "\(usage.threads) threads, \(usage.descriptors) open descriptors"
+        return "resident \(mebibytes(usage.resident)) MiB, at most \(mebibytes(usage.peak)) MiB, "
+            + "\(usage.threads.map { "\($0)" } ?? "unknown") threads, "
+            + "\(usage.descriptors.map { "\($0)" } ?? "unknown") open descriptors"
     }
 }
