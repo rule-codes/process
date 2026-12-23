@@ -4,6 +4,7 @@
             case none
             case terminate
             case kill
+            case leave
         }
     }
 #endif

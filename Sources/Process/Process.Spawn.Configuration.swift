@@ -1,3 +1,4 @@
+public import Cardinal
 public import Path
 
 extension Process.Spawn {
@@ -24,6 +25,8 @@ extension Process.Spawn {
 
         public let group: Process.Spawn.Group
 
+        public let limit: Cardinal?
+
         public init(
             executable: Swift.String,
             arguments: [Swift.String] = [],
@@ -34,7 +37,8 @@ extension Process.Spawn {
             directory: Path::Path? = nil,
             timeout: Swift.Duration? = nil,
             grace: Swift.Duration = Self.grace,
-            group: Process.Spawn.Group = .inherited
+            group: Process.Spawn.Group = .inherited,
+            limit: Cardinal? = nil
         ) {
             self.executable = executable
             self.arguments = arguments
@@ -46,6 +50,7 @@ extension Process.Spawn {
             self.timeout = timeout
             self.grace = grace
             self.group = group
+            self.limit = limit
         }
     }
 }

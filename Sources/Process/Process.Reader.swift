@@ -56,7 +56,7 @@
 
         public static func reading(_ configuration: Configuration) throws(Process.Error) -> Process.Reader {
             guard configuration.stdin == .inherit, configuration.stdout == .pipe, configuration.stderr == .inherit,
-                configuration.timeout == nil
+                configuration.timeout == nil, configuration.limit == nil
             else { throw .streamPolicyUnsupported }
             var actions = try _makeActions()
             let pipe = try _makePipe()

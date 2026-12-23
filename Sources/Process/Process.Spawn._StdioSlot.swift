@@ -11,7 +11,7 @@
         internal static func _runWithCapture(
             _ configuration: Configuration
         ) throws(Process.Error) -> Process.Output {
-            if configuration.stdin == .pipe {
+            guard configuration.stdin == .inherit, configuration.limit == nil else {
                 throw .streamPolicyUnsupported
             }
 
@@ -31,6 +31,9 @@
 
             case (.pipe, .pipe):
                 return try _runWithBothPipes(configuration)
+
+            default:
+                throw .streamPolicyUnsupported
             }
         }
     }

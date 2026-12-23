@@ -20,6 +20,8 @@ extension Process {
             case spawn(ISO.`9945`.Kernel.Process.Error)
 
             case wait(ISO.`9945`.Kernel.Process.Error)
+
+            case open(ISO.`9945`.Kernel.File.Open.Error)
         #else
             case spawn(Microsoft.Windows32.Kernel.Process.Error)
 

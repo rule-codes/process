@@ -12,6 +12,8 @@ extension Process {
 
         public var expired: Swift.Bool = false
 
+        public var overflowed: Process.Output.Overflow = []
+
         public init(
             status: Process.Status,
             stdout: [UInt8]? = nil,
@@ -29,10 +31,12 @@ extension Process.Output {
         status: Process.Status,
         stdout: [UInt8]? = nil,
         stderr: [UInt8]? = nil,
-        expired: Swift.Bool
+        expired: Swift.Bool,
+        overflowed: Process.Output.Overflow = []
     ) {
         self.init(status: status, stdout: stdout, stderr: stderr)
         self.expired = expired
+        self.overflowed = overflowed
     }
 }
 
@@ -40,7 +44,7 @@ extension Process.Output: Swift.Hashable {}
 
 extension Process.Output {
 
-    public var succeeded: Swift.Bool { status == .exited(code: 0) }
+    public var succeeded: Swift.Bool { status == .exited(code: 0) && overflowed.isEmpty }
 
     public var signaled: Swift.Bool {
         if case .signaled = status { true } else { false }

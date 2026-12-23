@@ -5,9 +5,11 @@
             internal var stderr: [UInt8]?
             internal var failure: Process.Error?
             internal var expired = false
+            internal var overflowed: Process.Output.Overflow = []
             internal var draining: Swift.Int
             private var exited = false
             private var stopping = false
+            private var leaving = false
 
             internal init(draining: Swift.Int) {
                 self.draining = draining
@@ -16,6 +18,10 @@
     }
 
     extension Process.Spawn.Child.Ending {
+
+        internal var lingering: Swift.Bool {
+            exited && draining > 0 && !overflowed.isEmpty
+        }
 
         internal var complete: Swift.Bool {
             exited && (draining == 0 || failure != nil)
@@ -28,13 +34,26 @@
                 guard let error else { return stopping ? .kill : .none }
                 return fail(.events(error))
 
-            case .drained(let stream, .success(let bytes)):
+            case .drained(let stream, .success(let drained)):
                 draining -= 1
                 switch stream {
-                case .stdout: stdout = bytes
-                case .stderr: stderr = bytes
+                case .stdout: stdout = drained.bytes
+                case .stderr: stderr = drained.bytes
                 }
-                return .none
+                guard drained.overflowed else { return .none }
+                overflowed.insert(stream == .stdout ? .stdout : .stderr)
+                return stop()
+
+            case .fed(let error):
+                draining -= 1
+                guard let error else { return .none }
+                return fail(error)
+
+            case .discarded: return .none
+
+            case .settled:
+                leaving = true
+                return .leave
 
             case .drained(_, .failure(let error)): return fail(error)
 
@@ -43,6 +62,7 @@
                 return stop()
 
             case .cancelled:
+                guard !leaving else { return .none }
                 failure = failure ?? .cancelled
                 return stop()
 

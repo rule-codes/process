@@ -21,10 +21,28 @@ extension Process.Spawn {
 
         #if !os(Windows)
 
+            var wiring = try Wiring(configuration, collecting: false)
             var actions = try _makeActions()
+            try wiring.wire(into: &actions)
             let pid = try _spawnWithActions(configuration, actions: &actions)
+            wiring.release()
 
-            return Process.Handle(Child(id: pid, configuration))
+            let child = Child(id: pid, configuration)
+            if let bytes = wiring.bytes {
+                let feed = Feed(bytes, into: wiring.takeFeed())
+                do throws(Process.Error) {
+                    let thread = try feed.start()
+                    do throws(ISO.`9945`.Kernel.Thread.Error) {
+                        try thread.detach()
+                    } catch {
+
+                    }
+                } catch {
+                    _abandon(child, Watchdog())
+                    throw error
+                }
+            }
+            return Process.Handle(child)
         #else
 
             let actions: Microsoft.Windows32.Kernel.Process.Spawn.Actions
@@ -53,6 +71,7 @@ extension Process.Spawn {
             && configuration.stderr == .inherit
             && configuration.directory == nil
             && configuration.timeout == nil
+            && configuration.limit == nil
         {
             let handle = try spawn(configuration)
             let status = try handle.wait()
@@ -67,19 +86,11 @@ extension Process.Spawn {
     internal static func _checkSpawnSupports(
         _ configuration: Configuration
     ) throws(Process.Error) {
-        switch configuration.stdin {
-        case .inherit: break
-        case .pipe: throw .streamPolicyUnsupported
-        }
-        switch configuration.stdout {
-        case .inherit: break
-        case .pipe: throw .streamPolicyUnsupported
-        }
-        switch configuration.stderr {
-        case .inherit: break
-        case .pipe: throw .streamPolicyUnsupported
-        }
-        if configuration.directory != nil {
+        #if os(Windows)
+            guard configuration.stdin == .inherit, configuration.stdout == .inherit, configuration.stderr == .inherit
+            else { throw .streamPolicyUnsupported }
+        #endif
+        if configuration.directory != nil || configuration.limit != nil {
             throw .streamPolicyUnsupported
         }
     }
@@ -222,6 +233,9 @@ extension Process.Spawn.Executable {
                     stdout: captured,
                     stderr: errors
                 )
+
+            default:
+                throw .streamPolicyUnsupported
             }
         }
     }
@@ -240,143 +254,70 @@ extension Process.Spawn.Executable {
         internal static func _runWithCapture(
             _ configuration: Configuration
         ) throws(Process.Error) -> Process.Output {
-            if configuration.stdin == .pipe {
-                throw .streamPolicyUnsupported
-            }
-
-            switch (configuration.stdout, configuration.stderr) {
-            case (.inherit, .inherit):
-                return try _runWithoutPipes(configuration)
-
-            case (.pipe, .inherit):
-                return try _runWithStdoutPipe(configuration)
-
-            case (.inherit, .pipe):
-                return try _runWithStderrPipe(configuration)
-
-            case (.pipe, .pipe):
-                return try _runWithBothPipes(configuration)
-            }
-        }
-    }
-
-    extension Process.Spawn {
-        internal static func _runWithoutPipes(
-            _ configuration: Configuration
-        ) throws(Process.Error) -> Process.Output {
+            var wiring = try Wiring(configuration, collecting: true)
             var actions = try _makeActions()
+            try wiring.wire(into: &actions)
             try _addChdir(&actions, cwd: configuration.directory)
 
             let pid = try _spawnWithActions(configuration, actions: &actions)
+            wiring.release()
+
             let child = Child(id: pid, configuration)
-            let watchdog = try _armWatchdog(child, timeout: configuration.timeout)
-            let (status, expired) = try _settle(child, watchdog)
-            return Process.Output(status: status, expired: expired)
-        }
-        internal static func _runWithStdoutPipe(
-            _ configuration: Configuration
-        ) throws(Process.Error) -> Process.Output {
-            var actions = try _makeActions()
-            let stdoutPipe = try _makePipe()
-
-            do throws(ISO.`9945`.Kernel.Process.Error) {
-                try actions.add(dup2: stdoutPipe.write, to: .stdout)
-                try actions.add(close: .init(stdoutPipe.read))
-            } catch {
-                throw .spawn(error)
-            }
-
-            try _addChdir(&actions, cwd: configuration.directory)
-
-            let pid = try _spawnWithActions(configuration, actions: &actions)
-            let stdoutRead = try _closeWriteEnd(stdoutPipe)
-            let child = Child(id: pid, configuration)
-            let watchdog = try _armWatchdog(child, timeout: configuration.timeout)
-
-            let captured: [UInt8]
+            var feed: Feed?
+            var writer: ISO.`9945`.Kernel.Thread.Handle?
+            let watchdog: Watchdog
             do throws(Process.Error) {
-                captured = try _drainBytes(stdoutRead)
+                if let bytes = wiring.bytes {
+                    let started = Feed(bytes, into: wiring.takeFeed())
+                    writer = try started.start()
+                    feed = started
+                }
             } catch {
-                _abandon(child, watchdog)
+                _abandon(child, Watchdog())
+                throw error
+            }
+            do throws(Process.Error) {
+                watchdog = try _armWatchdog(child, timeout: configuration.timeout, limited: configuration.limit != nil)
+            } catch {
+                _join(writer.take())
                 throw error
             }
 
-            let (status, expired) = try _settle(child, watchdog)
-            return Process.Output(status: status, stdout: captured, expired: expired)
-        }
-        internal static func _runWithStderrPipe(
-            _ configuration: Configuration
-        ) throws(Process.Error) -> Process.Output {
-            var actions = try _makeActions()
-            let stderrPipe = try _makePipe()
-
-            do throws(ISO.`9945`.Kernel.Process.Error) {
-                try actions.add(dup2: stderrPipe.write, to: .stderr)
-                try actions.add(close: .init(stderrPipe.read))
-            } catch {
-                throw .spawn(error)
-            }
-
-            try _addChdir(&actions, cwd: configuration.directory)
-
-            let pid = try _spawnWithActions(configuration, actions: &actions)
-            let stderrRead = try _closeWriteEnd(stderrPipe)
-            let child = Child(id: pid, configuration)
-            let watchdog = try _armWatchdog(child, timeout: configuration.timeout)
-
-            let captured: [UInt8]
+            let captured = wiring.stdout.isValid
+            let complained = wiring.stderr.isValid
+            let drained: Drained
             do throws(Process.Error) {
-                captured = try _drainBytes(stderrRead)
+                drained = try _drain(&wiring, limit: configuration.limit.map { Swift.Int(clamping: $0) }, child: child, watchdog)
             } catch {
                 _abandon(child, watchdog)
+                _join(writer.take())
                 throw error
             }
 
-            let (status, expired) = try _settle(child, watchdog)
-            return Process.Output(status: status, stderr: captured, expired: expired)
-        }
-        internal static func _runWithBothPipes(
-            _ configuration: Configuration
-        ) throws(Process.Error) -> Process.Output {
-            var actions = try _makeActions()
-            let stdoutPipe = try _makePipe()
-            let stderrPipe = try _makePipe()
-
-            do throws(ISO.`9945`.Kernel.Process.Error) {
-                try actions.add(dup2: stdoutPipe.write, to: .stdout)
-                try actions.add(close: .init(stdoutPipe.read))
-                try actions.add(dup2: stderrPipe.write, to: .stderr)
-                try actions.add(close: .init(stderrPipe.read))
-            } catch {
-                throw .spawn(error)
-            }
-
-            try _addChdir(&actions, cwd: configuration.directory)
-
-            let pid = try _spawnWithActions(configuration, actions: &actions)
-            let stdoutRead = try _closeWriteEnd(stdoutPipe)
-            let stderrRead = try _closeWriteEnd(stderrPipe)
-            let child = Child(id: pid, configuration)
-            let watchdog = try _armWatchdog(child, timeout: configuration.timeout)
-
-            let drained: (stdout: [UInt8], stderr: [UInt8])
+            let settled: (status: Process.Status, expired: Swift.Bool)
             do throws(Process.Error) {
-                drained = try _drainConcurrently(
-                    stdout: stdoutRead,
-                    stderr: stderrRead
-                )
+                settled = try _settle(child, watchdog)
             } catch {
-                _abandon(child, watchdog)
+                _join(writer.take())
                 throw error
             }
-
-            let (status, expired) = try _settle(child, watchdog)
+            _join(writer.take())
+            if let failure = feed?.failure { throw failure }
             return Process.Output(
-                status: status,
-                stdout: drained.stdout,
-                stderr: drained.stderr,
-                expired: expired
+                status: settled.status,
+                stdout: captured ? drained.stdout : nil,
+                stderr: complained ? drained.stderr : nil,
+                expired: settled.expired,
+                overflowed: drained.overflowed
             )
+        }
+
+        private static func _join(_ thread: consuming ISO.`9945`.Kernel.Thread.Handle?) {
+            do throws(ISO.`9945`.Kernel.Thread.Error) {
+                try thread?.join()
+            } catch {
+
+            }
         }
     }
 
@@ -462,146 +403,133 @@ extension Process.Spawn.Executable {
                 }
             }
         }
-        internal static func _drainBytes(
-            _ descriptor: consuming ISO.`9945`.Kernel.Descriptor
-        ) throws(Process.Error) -> [UInt8] {
-            do throws(ISO.`9945`.Kernel.IO.Read.Error) {
-                return try _drain(descriptor)
-            } catch {
-                throw .capture(error.code)
-            }
-        }
-        internal static func _drain(
-            _ descriptor: consuming ISO.`9945`.Kernel.Descriptor
-        ) throws(ISO.`9945`.Kernel.IO.Read.Error) -> [UInt8] {
-            var buffer: [UInt8] = []
-            var chunk = [UInt8](repeating: 0, count: 4096)
-            while true {
-                let n = try chunk.withUnsafeMutableBufferPointer {
-                    (
-                        raw: inout UnsafeMutableBufferPointer<UInt8>
-                    ) throws(ISO.`9945`.Kernel.IO.Read.Error) -> Int in
-                    let bytes = UnsafeMutableRawBufferPointer(raw)
-                    return try unsafe Int(clamping: Kernel.IO.Read.read(descriptor, into: bytes))
-                }
-                if n == 0 { break }
-                buffer.append(contentsOf: chunk.prefix(n))
-            }
-            return buffer
-        }
     }
 
     extension Process.Spawn {
-        internal static func _drainConcurrently(
-            stdout stdoutDescriptor: consuming ISO.`9945`.Kernel.Descriptor,
-            stderr stderrDescriptor: consuming ISO.`9945`.Kernel.Descriptor
-        ) throws(Process.Error) -> (stdout: [UInt8], stderr: [UInt8]) {
-            var stdoutBuffer: [UInt8] = []
-            var stderrBuffer: [UInt8] = []
-            var chunk = [UInt8](repeating: 0, count: 4096)
+        internal static func _drain(
+            _ wiring: inout Wiring,
+            limit: Swift.Int?,
+            child: Child,
+            _ watchdog: borrowing Watchdog
+        ) throws(Process.Error) -> Drained {
+            var drained = Drained()
+            var chunk = [UInt8](repeating: 0, count: 65_536)
 
-            var stdoutDone = false
-            var stderrDone = false
+            var stdoutDone = !wiring.stdout.isValid
+            var stderrDone = !wiring.stderr.isValid
 
             while !(stdoutDone && stderrDone) {
+                let ended = !drained.overflowed.isEmpty && _exited(child)
+                if ended {
+                    if drained.overflowed.contains(.stdout) { stdoutDone = true }
+                    if drained.overflowed.contains(.stderr) { stderrDone = true }
+                    if stdoutDone && stderrDone { break }
+                }
+
                 var entries: [ISO.`9945`.Kernel.Poll.Entry] = []
                 entries.reserveCapacity(2)
-                entries.append(
-                    ISO.`9945`.Kernel.Poll.Entry(
-                        stdoutDescriptor,
-                        requested: [.input]
-                    )
-                )
-                entries.append(
-                    ISO.`9945`.Kernel.Poll.Entry(
-                        stderrDescriptor,
-                        requested: [.input]
-                    )
-                )
-
-                if stdoutDone {
-                    entries[0].descriptor = -1
-                }
-                if stderrDone {
-                    entries[1].descriptor = -1
-                }
+                entries.append(ISO.`9945`.Kernel.Poll.Entry(wiring.stdout, requested: [.input]))
+                entries.append(ISO.`9945`.Kernel.Poll.Entry(wiring.stderr, requested: [.input]))
+                if stdoutDone { entries[0].descriptor = -1 }
+                if stderrDone { entries[1].descriptor = -1 }
 
                 do throws(Error::Error) {
-                    _ = try Kernel.Poll.poll(&entries, timeout: -1)
+                    _ = try Kernel.Poll.poll(&entries, timeout: drained.overflowed.isEmpty ? -1 : 10)
                 } catch {
+                    if error.code.isInterrupted { continue }
                     throw .capture(error.code)
                 }
 
-                if !stdoutDone, !entries[0].returned.isEmpty {
-                    let n: Int
-                    do throws(ISO.`9945`.Kernel.IO.Read.Error) {
-                        n = try chunk.withUnsafeMutableBufferPointer {
-                            (
-                                raw: inout UnsafeMutableBufferPointer<UInt8>
-                            ) throws(ISO.`9945`.Kernel.IO.Read.Error) -> Int in
-                            let bytes = UnsafeMutableRawBufferPointer(raw)
-                            return try unsafe Int(
-                                clamping: Kernel.IO.Read.read(
-                                    stdoutDescriptor,
-                                    into: bytes
-                                )
-                            )
-                        }
-                    } catch {
-                        throw .capture(error.code)
-                    }
-                    if n == 0 {
-                        stdoutDone = true
-                    } else {
-                        stdoutBuffer.append(contentsOf: chunk.prefix(n))
-                    }
+                if ended {
+                    if entries[0].returned.isEmpty { stdoutDone = true }
+                    if entries[1].returned.isEmpty { stderrDone = true }
                 }
 
-                if !stderrDone, !entries[1].returned.isEmpty {
-                    let n: Int
-                    do throws(ISO.`9945`.Kernel.IO.Read.Error) {
-                        n = try chunk.withUnsafeMutableBufferPointer {
-                            (
-                                raw: inout UnsafeMutableBufferPointer<UInt8>
-                            ) throws(ISO.`9945`.Kernel.IO.Read.Error) -> Int in
-                            let bytes = UnsafeMutableRawBufferPointer(raw)
-                            return try unsafe Int(
-                                clamping: Kernel.IO.Read.read(
-                                    stderrDescriptor,
-                                    into: bytes
-                                )
-                            )
-                        }
-                    } catch {
-                        throw .capture(error.code)
-                    }
-                    if n == 0 {
-                        stderrDone = true
-                    } else {
-                        stderrBuffer.append(contentsOf: chunk.prefix(n))
-                    }
+                let before = drained.overflowed
+                if !stdoutDone, !entries[0].returned.isEmpty {
+                    stdoutDone = try _take(
+                        wiring.stdout,
+                        through: &chunk,
+                        into: &drained.stdout,
+                        limit: limit,
+                        overflowed: &drained.overflowed,
+                        as: .stdout
+                    )
                 }
+                if !stderrDone, !entries[1].returned.isEmpty {
+                    stderrDone = try _take(
+                        wiring.stderr,
+                        through: &chunk,
+                        into: &drained.stderr,
+                        limit: limit,
+                        overflowed: &drained.overflowed,
+                        as: .stderr
+                    )
+                }
+                if before.isEmpty, !drained.overflowed.isEmpty { watchdog.overflow() }
             }
 
-            return (stdout: stdoutBuffer, stderr: stderrBuffer)
+            wiring.stdout = .invalid
+            wiring.stderr = .invalid
+            return drained
+        }
+
+        private static func _take(
+            _ descriptor: borrowing ISO.`9945`.Kernel.Descriptor,
+            through chunk: inout [UInt8],
+            into buffer: inout [UInt8],
+            limit: Swift.Int?,
+            overflowed: inout Process.Output.Overflow,
+            as stream: Process.Output.Overflow
+        ) throws(Process.Error) -> Swift.Bool {
+            let count: Swift.Int
+            do throws(ISO.`9945`.Kernel.IO.Read.Error) {
+                count = try chunk.withUnsafeMutableBufferPointer {
+                    (
+                        raw: inout UnsafeMutableBufferPointer<UInt8>
+                    ) throws(ISO.`9945`.Kernel.IO.Read.Error) -> Swift.Int in
+                    let bytes = UnsafeMutableRawBufferPointer(raw)
+                    return try unsafe Swift.Int(clamping: Kernel.IO.Read.read(descriptor, into: bytes))
+                }
+            } catch {
+                throw .capture(error.code)
+            }
+            guard count > 0 else { return true }
+            guard let limit else {
+                buffer.append(contentsOf: chunk.prefix(count))
+                return false
+            }
+            let room = Swift.max(limit - buffer.count, 0)
+            buffer.append(contentsOf: chunk.prefix(Swift.min(count, room)))
+            if count > room { overflowed.insert(stream) }
+            return false
         }
     }
 
     extension Process.Spawn {
         internal static func _armWatchdog(
             _ child: Child,
-            timeout: Swift.Duration?
+            timeout: Swift.Duration?,
+            limited: Swift.Bool = false
         ) throws(Process.Error) -> Watchdog {
             var watchdog = Watchdog()
-            guard let timeout else { return watchdog }
+            guard timeout != nil || limited else { return watchdog }
 
             do throws(Process.Error) {
                 let pipe = try _makePipe()
+                let overflow = try _makePipe()
                 let shutdown = ISO.`9945`.Kernel.Poll.Entry(pipe.read, requested: [.input])
+                let overflowed = ISO.`9945`.Kernel.Poll.Entry(overflow.read, requested: [.input])
                 let limit = watchdog.limit
                 do throws(ISO.`9945`.Kernel.Thread.Error) {
                     watchdog.thread = try Kernel.Thread.create {
-                        _watchdogBody(shutdown: shutdown, child: child, timeout: timeout, limit: limit)
+                        _watchdogBody(
+                            shutdown: shutdown,
+                            overflowed: overflowed,
+                            child: child,
+                            timeout: timeout,
+                            limit: limit
+                        )
                     }
                 } catch {
                     switch error {
@@ -611,6 +539,7 @@ extension Process.Spawn.Executable {
                     }
                 }
                 watchdog.shutdown = consume pipe
+                watchdog.excess = consume overflow
             } catch {
                 _abandon(child, watchdog)
                 throw error
@@ -659,15 +588,20 @@ extension Process.Spawn.Executable {
         }
         internal static func _watchdogBody(
             shutdown: ISO.`9945`.Kernel.Poll.Entry,
+            overflowed: ISO.`9945`.Kernel.Poll.Entry,
             child: Child,
-            timeout: Swift.Duration,
+            timeout: Swift.Duration?,
             limit: Watchdog.Limit
         ) {
-            var entries = [shutdown]
-            guard _elapsed(timeout, before: &entries) == true else { return }
+            var entries = [shutdown, overflowed]
+            guard let elapsed = _elapsed(timeout ?? .seconds(Swift.Int32.max), before: &entries) else { return }
+            if !elapsed {
+                guard entries[0].returned.isEmpty, !entries[1].returned.isEmpty else { return }
+            }
             guard !_exited(child) else { return child.signal(.kill) }
 
-            limit.expired.store(true, ordering: .releasing)
+            if elapsed { limit.expired.store(true, ordering: .releasing) }
+            entries = [shutdown]
             if child.grace > .zero {
                 child.signal(.terminate)
                 do throws(Kernel.Process.Descriptor.Error) {
