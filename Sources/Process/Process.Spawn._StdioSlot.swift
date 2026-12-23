@@ -356,15 +356,15 @@
             var chunk = [UInt8](repeating: 0, count: 4096)
 
             while true {
-                let outcome: Result<Int, Microsoft.Windows32.Kernel.IO.Read.Error> =
-                    chunk.withUnsafeMutableBytes {
-                        (bytes: UnsafeMutableRawBufferPointer) -> Result<Int, Microsoft.Windows32.Kernel.IO.Read.Error> in
-                        do throws(Microsoft.Windows32.Kernel.IO.Read.Error) {
-                            return .success(Int(clamping: unsafe try Microsoft.Windows32.Kernel.IO.Read.pipe(rawValue: rawValue, into: bytes)))
-                        } catch {
-                            return .failure(error)
-                        }
-                    }
+                let outcome: Result<Int, Microsoft.Windows32.Kernel.IO.Read.Error>
+                do throws(Microsoft.Windows32.Kernel.IO.Read.Error) {
+                    var elements = chunk.mutableSpan
+                    var destination = elements.mutableBytes
+                    let count = try Microsoft.Windows32.Kernel.IO.Read.pipe(rawValue: rawValue, into: &destination)
+                    outcome = .success(Int(clamping: count))
+                } catch {
+                    outcome = .failure(error)
+                }
                 let bytesRead: Int
                 switch outcome {
                 case .success(let count):
