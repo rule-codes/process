@@ -68,6 +68,86 @@
         }
 
         @Test
+        func `a stall lists what is still answered, the oldest first`() async {
+            let executor = Thread.Executor()
+            let blocked = Thread.Gate()
+            let lines = Lines()
+            let watch = Process.Watch(writing: lines.write, ending: { lines.ended.open() })
+            let (started, start) = AsyncStream.makeStream(of: Void.self)
+            let (finished, finish) = AsyncStream.makeStream(of: Void.self)
+            var waiting = started.makeAsyncIterator()
+            let first = Task {
+                await watch.answering("GET /first") {
+                    start.yield()
+                    for await _ in finished {}
+                }
+            }
+            await waiting.next()
+            let (released, release) = AsyncStream.makeStream(of: Void.self)
+            let second = Task {
+                await watch.answering("GET /second") {
+                    start.yield()
+                    for await _ in released {}
+                }
+            }
+            await waiting.next()
+            Task(executorPreference: executor) { blocked.wait() }
+            watch.start(on: executor, every: .milliseconds(10), within: .milliseconds(50))
+            #expect(lines.ended.wait(timeout: .seconds(10)))
+            watch.stop()
+            blocked.open()
+            executor.shutdown()
+            finish.finish()
+            release.finish()
+            await first.value
+            await second.value
+            let open = lines.all.first?.split(separator: "still answering: ").last?.split(separator: " | ") ?? []
+            #expect(open.map { $0.split(separator: " for ").first } == ["GET /first", "GET /second"])
+        }
+
+        @Test
+        func `a watch of the global executor does not end a process that answers`() {
+            let lines = Lines()
+            let watch = Process.Watch(writing: lines.write, ending: { lines.ended.open() })
+            watch.start(every: .milliseconds(10), within: .seconds(60))
+            #expect(!lines.ended.wait(timeout: .milliseconds(100)))
+            watch.stop()
+            #expect(lines.all == [])
+        }
+
+        @Test
+        func `a stall of the global executor ends the process with code 70`() async {
+            await #expect(processExitsWith: .exitCode(70)) {
+                let watch = Process.Watch(writing: { _ in })
+                let blocked = Thread.Gate()
+                watch.start(every: .milliseconds(10), within: .milliseconds(50))
+                for _ in 0..<1_024 {
+                    Task.detached { blocked.wait() }
+                }
+                blocked.wait()
+            }
+        }
+
+        @Test
+        func `an executor that is late is reported before the limit`() {
+            let executor = Thread.Executor()
+            let blocked = Thread.Gate()
+            let warned = Thread.Gate()
+            let lines = Lines()
+            let watch = Process.Watch(writing: { line in
+                lines.write(line)
+                warned.open()
+            })
+            Task(executorPreference: executor) { blocked.wait() }
+            watch.start(on: executor, every: .seconds(1), within: .seconds(120))
+            #expect(warned.wait(timeout: .seconds(30)))
+            watch.stop()
+            blocked.open()
+            executor.shutdown()
+            #expect(lines.all.first?.hasPrefix("watch: the executor is ") == true)
+        }
+
+        @Test
         func `the report writes what the process holds and what is added to it`() async {
             let lines = Lines()
             let (written, signal) = AsyncStream.makeStream(of: Void.self)
@@ -83,6 +163,24 @@
             await report.value
             #expect(lines.all.first?.hasPrefix("process: resident ") == true)
             #expect(lines.all.first?.hasSuffix("; nothing lost") == true)
+        }
+
+        @Test
+        func `a report to which nothing is added ends with the pressure`() async {
+            let lines = Lines()
+            let (written, signal) = AsyncStream.makeStream(of: Void.self)
+            let watch = Process.Watch(writing: { line in
+                lines.write(line)
+                signal.yield()
+            })
+            let report = Task {
+                await watch.report(every: .seconds(60), clock: ContinuousClock())
+            }
+            for await _ in written { break }
+            report.cancel()
+            await report.value
+            #expect(lines.all.first?.hasPrefix("process: resident ") == true)
+            #expect(lines.all.first?.contains("pressure") == true)
         }
     }
 

@@ -4,7 +4,7 @@ import Thread
 extension Process {
     public final class Watch: Swift.Sendable {
         let write: @Sendable (Swift.String) -> Void
-        let end: @Sendable () -> Void
+        let end: (@Sendable () -> Void)?
         // SAFETY: a lock, because the lines are noted from synchronous log handlers and read from the watch thread, which has no task to await an actor from.
         let recent = Mutex<[Swift.String]>([])
         // SAFETY: a lock, because the watch thread reads it while the shared executor runs nothing, so no actor could answer it.
@@ -16,7 +16,7 @@ extension Process {
 
         public init(
             writing write: @escaping @Sendable (Swift.String) -> Void,
-            ending end: @escaping @Sendable () -> Void = { Process.Exit.now(70) }
+            ending end: (@Sendable () -> Void)? = nil
         ) {
             self.write = write
             self.end = end
@@ -134,6 +134,7 @@ extension Process.Watch {
             "watch: the executor ran no task for \(waited); the process ends so that it is started again; "
                 + "\(Self.usage()); \(Self.pressure()); answered last: \(answered); still answering: \(open)"
         )
+        guard let end else { Process.Exit.now(70) }
         end()
     }
 
