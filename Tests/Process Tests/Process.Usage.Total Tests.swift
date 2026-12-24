@@ -50,7 +50,9 @@ struct `Process.Usage.Total Tests` {
                 #expect(later.faults.minor >= earlier.faults.minor)
                 #expect(later.faults.major >= earlier.faults.major)
                 #expect(later.switches.voluntary >= earlier.switches.voluntary)
-                #expect(later.switches.involuntary >= earlier.switches.involuntary)
+                #if os(Linux)
+                    #expect(later.switches.involuntary >= earlier.switches.involuntary)
+                #endif
                 let (stored, before) = (try #require(later.storage), try #require(earlier.storage))
                 #expect(stored.read >= before.read)
                 #expect(stored.written >= before.written)

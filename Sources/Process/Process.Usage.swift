@@ -60,6 +60,7 @@ extension Process.Usage {
                 do throws(Error::Error) {
                     let task = try Apple.Darwin.Kernel.Process.Task(of: process)
                     usage.resident = task.resident
+                    usage.peak = max(resources.peak, task.resident)
                     usage.virtual = task.virtual
                     usage.threads = task.threads
                 } catch {}
