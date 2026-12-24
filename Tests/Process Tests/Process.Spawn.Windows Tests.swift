@@ -32,11 +32,14 @@
             var configuration = Process.Spawn.Configuration(
                 executable: powershell,
                 arguments: ["-NoProfile", "-NonInteractive", "-Command", report],
-                stdout: .pipe
+                stdout: .pipe,
+                stderr: .pipe
             )
             configuration.windows = options
             let output = try Process.Spawn.run(configuration)
-            return Swift.String(decoding: output.stdout ?? [], as: UTF8.self)
+            let text = Swift.String(decoding: (output.stdout ?? []) + (output.stderr ?? []), as: UTF8.self)
+            print("probe \(options.console): \(output.status) \(text)")
+            return text
         }
 
         private static func ping(
