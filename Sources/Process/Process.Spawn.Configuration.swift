@@ -3,6 +3,8 @@ public import Path
 
 #if !os(Windows)
     public import Kernel
+#else
+    public import Windows_Kernel_Process
 #endif
 
 #if os(macOS)
@@ -24,6 +26,10 @@ extension Process.Spawn {
         public var lookup: Process.Spawn.Lookup = .caller
 
         public var session: Swift.Bool = false
+
+        #if os(Windows)
+            public var windows = Microsoft.Windows32.Kernel.Process.Spawn.Options()
+        #endif
 
         #if !os(Windows)
             public var identity: ISO.`9945`.Kernel.Process.Spawn.Identity?

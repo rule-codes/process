@@ -1,10 +1,12 @@
 #if !os(Windows)
-    internal import Kernel
+    public import Kernel
+#endif
 
-    extension Process.Spawn.Ending {
+extension Process.Spawn.Ending {
 
-        public struct Step: Sendable, Equatable, Hashable {
+    public struct Step: Sendable, Equatable, Hashable {
 
+        #if !os(Windows)
             public var signal: Kernel.Signal.Number?
 
             public var wait: Swift.Duration
@@ -13,6 +15,15 @@
                 self.signal = signal
                 self.wait = wait
             }
-        }
+        #else
+            public var signal: Signal?
+
+            public var wait: Swift.Duration
+
+            public init(_ signal: Signal?, wait: Swift.Duration) {
+                self.signal = signal
+                self.wait = wait
+            }
+        #endif
     }
-#endif
+}

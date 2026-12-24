@@ -57,14 +57,19 @@ extension Process.Spawn {
                     throw .spawn(.create(err.code))
                 }
             }
-            let result = try _spawnWithActions(configuration, actions: actions)
-            return Process.Handle(processInfo: consume result)
+            let job = try _makeJob(configuration)
+            let result = try _spawnWithActions(configuration, actions: actions, job: job)
+            return Process.Handle(processInfo: consume result, job: consume job)
         #endif
     }
 
     public static func run(
         _ configuration: Configuration
     ) throws(Process.Error) -> Process.Output {
+
+        #if os(Windows)
+            guard !configuration.windows.suspended else { throw .platformUnsupported }
+        #endif
 
         if configuration.stdin == .inherit
             && configuration.stdout == .inherit
@@ -151,7 +156,11 @@ extension Process.Spawn.Executable {
             switch (configuration.stdout, configuration.stderr) {
             case (.inherit, .inherit):
                 let actions = try _makeActions()
-                let deadline = try Deadline(timeout: timeout, termination: hooks.termination)
+                let deadline = try Deadline(
+                    timeout: timeout,
+                    keepsChildren: configuration.group == .own,
+                    termination: hooks.termination
+                )
                 let result = try _spawnWithActions(
                     configuration,
                     actions: actions,
@@ -165,7 +174,11 @@ extension Process.Spawn.Executable {
                 var actions = try _makeActions()
                 let pipe = try _makePipe()
                 try _wireChildHandle(pipe.write, into: &actions, slot: .stdout)
-                let deadline = try Deadline(timeout: timeout, termination: hooks.termination)
+                let deadline = try Deadline(
+                    timeout: timeout,
+                    keepsChildren: configuration.group == .own,
+                    termination: hooks.termination
+                )
                 let result = try _spawnWithActions(
                     configuration,
                     actions: actions,
@@ -180,7 +193,11 @@ extension Process.Spawn.Executable {
                 var actions = try _makeActions()
                 let pipe = try _makePipe()
                 try _wireChildHandle(pipe.write, into: &actions, slot: .stderr)
-                let deadline = try Deadline(timeout: timeout, termination: hooks.termination)
+                let deadline = try Deadline(
+                    timeout: timeout,
+                    keepsChildren: configuration.group == .own,
+                    termination: hooks.termination
+                )
                 let result = try _spawnWithActions(
                     configuration,
                     actions: actions,
@@ -197,7 +214,11 @@ extension Process.Spawn.Executable {
                 let errorPipe = try _makePipe()
                 try _wireChildHandle(outputPipe.write, into: &actions, slot: .stdout)
                 try _wireChildHandle(errorPipe.write, into: &actions, slot: .stderr)
-                let deadline = try Deadline(timeout: timeout, termination: hooks.termination)
+                let deadline = try Deadline(
+                    timeout: timeout,
+                    keepsChildren: configuration.group == .own,
+                    termination: hooks.termination
+                )
                 let result = try _spawnWithActions(
                     configuration,
                     actions: actions,

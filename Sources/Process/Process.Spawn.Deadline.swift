@@ -11,11 +11,13 @@
                 @Sendable (borrowing Microsoft.Windows32.Kernel.Process.Job) throws(Microsoft.Windows32.Kernel.Process.Error)
                     -> Void
             private let timeout: Swift.Duration
+            private let keepsChildren: Swift.Bool
             // SAFETY: the watcher is a Windows thread that blocks on the deadline event, and the spawning caller finishes synchronously; neither can await an actor.
             private let state: Mutex<State>
 
             internal init(
                 timeout: Swift.Duration,
+                keepsChildren: Swift.Bool = false,
                 termination:
                     @escaping @Sendable (borrowing Microsoft.Windows32.Kernel.Process.Job)
                     throws(Microsoft.Windows32.Kernel.Process.Error) -> Void = { (job: borrowing Microsoft.Windows32.Kernel.Process.Job) throws(Microsoft.Windows32.Kernel.Process.Error) in
@@ -37,6 +39,7 @@
                     }
                 }
                 self.timeout = timeout
+                self.keepsChildren = keepsChildren
                 self.termination = termination
             }
         }
@@ -83,6 +86,7 @@
             join()
             switch state.withLock({ $0.outcome }) {
             case .complete:
+                guard !keepsChildren else { return status }
                 do throws(Microsoft.Windows32.Kernel.Process.Error) {
                     try job {
                         (

@@ -1,0 +1,37 @@
+name: Windows build for job 6076 (temporary)
+
+# Removed again by job 6076 once the Windows code compiles; it never turns CI red.
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    name: Build · Windows
+    runs-on: windows-latest
+    continue-on-error: true
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: SwiftyLab/setup-swift@38f54a76b70d989321de9dc7c840618c08cf56e9 # v1.14.0
+        with:
+          swift-version: "6.4"
+          cache-snapshot: false
+      - name: Build and test
+        run: |
+          git config --global core.longpaths true
+          for attempt in 1 2 3 4; do
+            status=0
+            swift package resolve --scratch-path C:/b || status=$?
+            case "$status" in 127|132|139) ;; *) break ;; esac
+          done
+          if [ "$status" -ne 0 ]; then exit "$status"; fi
+          swift test -c release --build-system native --scratch-path C:/b --filter Windows

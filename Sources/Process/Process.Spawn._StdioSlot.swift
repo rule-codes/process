@@ -45,8 +45,9 @@
             _ configuration: Configuration
         ) throws(Process.Error) -> Process.Output {
             let actions = try _makeActions()
-            let result = try _spawnWithActions(configuration, actions: actions)
-            let handle = Process.Handle(processInfo: consume result)
+            let job = try _makeJob(configuration)
+            let result = try _spawnWithActions(configuration, actions: actions, job: job)
+            let handle = Process.Handle(processInfo: consume result, job: consume job)
             let status = try handle.wait()
             return Process.Output(status: status)
         }
@@ -60,10 +61,11 @@
 
             try _wireChildHandle(stdoutPipe.write, into: &actions, slot: .stdout)
 
-            let result = try _spawnWithActions(configuration, actions: actions)
+            let job = try _makeJob(configuration)
+            let result = try _spawnWithActions(configuration, actions: actions, job: job)
             let stdoutRead = try _closeWriteEnd(stdoutPipe)
             let captured = try _drainBytes(stdoutRead)
-            let handle = Process.Handle(processInfo: consume result)
+            let handle = Process.Handle(processInfo: consume result, job: consume job)
             let status = try handle.wait()
             return Process.Output(status: status, stdout: captured, stderr: nil)
         }
@@ -77,10 +79,11 @@
 
             try _wireChildHandle(stderrPipe.write, into: &actions, slot: .stderr)
 
-            let result = try _spawnWithActions(configuration, actions: actions)
+            let job = try _makeJob(configuration)
+            let result = try _spawnWithActions(configuration, actions: actions, job: job)
             let stderrRead = try _closeWriteEnd(stderrPipe)
             let captured = try _drainBytes(stderrRead)
-            let handle = Process.Handle(processInfo: consume result)
+            let handle = Process.Handle(processInfo: consume result, job: consume job)
             let status = try handle.wait()
             return Process.Output(status: status, stdout: nil, stderr: captured)
         }
@@ -96,7 +99,8 @@
             try _wireChildHandle(stdoutPipe.write, into: &actions, slot: .stdout)
             try _wireChildHandle(stderrPipe.write, into: &actions, slot: .stderr)
 
-            let result = try _spawnWithActions(configuration, actions: actions)
+            let job = try _makeJob(configuration)
+            let result = try _spawnWithActions(configuration, actions: actions, job: job)
             let stdoutRead = try _closeWriteEnd(stdoutPipe)
             let stderrRead = try _closeWriteEnd(stderrPipe)
 
@@ -126,7 +130,7 @@
             let capturedStdout = try stdoutResult.get()
             let capturedStderr = try stderrDrain.result.get()
 
-            let handle = Process.Handle(processInfo: consume result)
+            let handle = Process.Handle(processInfo: consume result, job: consume job)
             let status = try handle.wait()
             return Process.Output(
                 status: status,
@@ -200,11 +204,25 @@
             }
         }
 
+        internal static func _makeJob(
+            _ configuration: Configuration
+        ) throws(Process.Error) -> Microsoft.Windows32.Kernel.Process.Job? {
+            guard configuration.group == .own else { return nil }
+            do throws(Microsoft.Windows32.Kernel.Process.Error) {
+                let job = try Microsoft.Windows32.Kernel.Process.Job()
+                try job.limit(.killOnClose)
+                return job
+            } catch {
+                throw .spawn(error)
+            }
+        }
+
         @usableFromInline
         internal static func _spawnWithActions(
             _ configuration: Configuration,
             actions: borrowing Microsoft.Windows32.Kernel.Process.Spawn.Actions,
-            deadline: Deadline? = nil
+            deadline: Deadline? = nil,
+            job owned: borrowing Microsoft.Windows32.Kernel.Process.Job? = nil
         ) throws(Process.Error) -> Microsoft.Windows32.Kernel.Process.Spawn.Result {
             guard configuration.name == nil, configuration.changes.isEmpty, !configuration.session,
                 configuration.lookup == .caller,
@@ -212,6 +230,9 @@
                 configuration.bytes.environment?.values.allSatisfy({ Swift.String(validating: $0, as: UTF8.self) != nil })
                     ?? true
             else { throw .platformUnsupported }
+
+            var options = configuration.windows
+            if configuration.group == .own { options.newGroup = true }
 
             var commandLineString = _quoteWindowsCommandLineArgument(configuration.executable)
             for arg in configuration.arguments {
@@ -262,29 +283,39 @@
                                             job: borrowing Microsoft.Windows32.Kernel.Process.Job
                                         )
                                             throws(Microsoft.Windows32.Kernel.Process.Error) in
-                                        spawnedResult = try unsafe Microsoft.Windows32.Kernel.Process.Spawn
-                                            .spawn(
-                                                executable: exePtr.baseAddress,
-                                                commandLine: commandLine,
-                                                environment: envPtr.map {
-                                                    unsafe UnsafeMutableRawPointer(mutating: $0)
-                                                },
-                                                workingDirectory: cwdPtr,
-                                                actions: actions,
-                                                job: job
-                                            )
-                                    }
-                                } else {
-                                    spawnedResult = try unsafe Microsoft.Windows32.Kernel.Process.Spawn
-                                        .spawn(
+                                        spawnedResult = try unsafe Microsoft.Windows32.Kernel.Process.Spawn.spawn(
                                             executable: exePtr.baseAddress,
                                             commandLine: commandLine,
-                                            environment: envPtr.map {
-                                                unsafe UnsafeMutableRawPointer(mutating: $0)
-                                            },
+                                            environment: envPtr.map { unsafe UnsafeMutableRawPointer(mutating: $0) },
                                             workingDirectory: cwdPtr,
-                                            actions: actions
+                                            actions: actions,
+                                            options: options,
+                                            job: job
                                         )
+                                    }
+                                } else {
+                                    switch owned {
+                                    case .some(let job):
+                                        spawnedResult = try unsafe Microsoft.Windows32.Kernel.Process.Spawn.spawn(
+                                            executable: exePtr.baseAddress,
+                                            commandLine: commandLine,
+                                            environment: envPtr.map { unsafe UnsafeMutableRawPointer(mutating: $0) },
+                                            workingDirectory: cwdPtr,
+                                            actions: actions,
+                                            options: options,
+                                            job: job
+                                        )
+
+                                    case .none:
+                                        spawnedResult = try unsafe Microsoft.Windows32.Kernel.Process.Spawn.spawn(
+                                            executable: exePtr.baseAddress,
+                                            commandLine: commandLine,
+                                            environment: envPtr.map { unsafe UnsafeMutableRawPointer(mutating: $0) },
+                                            workingDirectory: cwdPtr,
+                                            actions: actions,
+                                            options: options
+                                        )
+                                    }
                                 }
                             }
                         }

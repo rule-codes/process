@@ -3,7 +3,7 @@
 #endif
 
 #if os(Windows)
-    internal import Windows_Kernel_Process
+    public import Windows_Kernel_Process
 #endif
 
 extension Process {
@@ -23,6 +23,9 @@ extension Process {
             @usableFromInline
             internal var _spawnResult: Microsoft.Windows32.Kernel.Process.Spawn.Result
 
+            @usableFromInline
+            internal var _job: Microsoft.Windows32.Kernel.Process.Job?
+
             public let id: UInt32
         #endif
 
@@ -40,10 +43,14 @@ extension Process {
         #else
 
             @usableFromInline
-            internal init(processInfo: consuming Microsoft.Windows32.Kernel.Process.Spawn.Result) {
+            internal init(
+                processInfo: consuming Microsoft.Windows32.Kernel.Process.Spawn.Result,
+                job: consuming Microsoft.Windows32.Kernel.Process.Job? = nil
+            ) {
 
                 self.id = processInfo.processID
                 self._spawnResult = consume processInfo
+                self._job = consume job
             }
         #endif
     }
@@ -103,4 +110,69 @@ extension Process.Handle {
 #if !os(Windows)
     extension Process.Handle: Swift.Equatable {}
     extension Process.Handle: Swift.Hashable {}
+#endif
+
+#if os(Windows)
+    extension Process.Handle {
+
+        public borrowing func resume() throws(Process.Error) {
+            do throws(Microsoft.Windows32.Kernel.Process.Error) {
+                try Microsoft.Windows32.Kernel.Process.resume(_spawnResult.threadHandle)
+            } catch {
+                throw .spawn(error)
+            }
+        }
+
+        public borrowing func exited(within limit: Swift.Duration) throws(Process.Error) -> Swift.Bool {
+            let (seconds, attoseconds) = Swift.max(limit, .zero).components
+            let milliseconds =
+                seconds < Int64(UInt32.max / 1000) - 1
+                ? UInt32(seconds * 1000 + attoseconds / 1_000_000_000_000_000) : UInt32.max - 1
+            do throws(Microsoft.Windows32.Kernel.Process.Error) {
+                return try Microsoft.Windows32.Kernel.Process.wait(_spawnResult.processHandle, milliseconds: milliseconds)
+            } catch {
+                throw .wait(error)
+            }
+        }
+
+        public borrowing func terminate(code: UInt32) throws(Process.Error) {
+            do throws(Microsoft.Windows32.Kernel.Process.Error) {
+                switch _job {
+                case .some(let job): try job.terminate(code: code)
+                case .none: try Microsoft.Windows32.Kernel.Process.terminate(_spawnResult.processHandle, code: code)
+                }
+            } catch {
+                throw .wait(error)
+            }
+        }
+
+        public borrowing func signal(_ signal: Process.Spawn.Ending.Signal) throws(Process.Error) {
+            switch signal {
+            case .close: _ = Microsoft.Windows32.Kernel.Process.close(windowsOf: id)
+
+            case .interrupt:
+                do throws(Microsoft.Windows32.Kernel.Process.Error) {
+                    try Microsoft.Windows32.Kernel.Process.interrupt(group: id)
+                } catch {
+                    throw .wait(error)
+                }
+            }
+        }
+
+        public consuming func end(
+            _ ending: Process.Spawn.Ending,
+            code: UInt32 = 1
+        ) throws(Process.Error) -> Process.Status {
+            for step in ending.steps {
+                if let signal = step.signal {
+                    do throws(Process.Error) {
+                        try self.signal(signal)
+                    } catch {}
+                }
+                if try exited(within: step.wait) { break }
+            }
+            if try !exited(within: .zero) { try terminate(code: code) }
+            return try wait()
+        }
+    }
 #endif
