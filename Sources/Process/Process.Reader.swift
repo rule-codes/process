@@ -39,7 +39,7 @@
         }
 
         public func terminate() throws(Process.Error) {
-            guard child.group == .inherited else { return child.signal(.kill) }
+            guard child.group != .own else { return child.signal(.kill) }
             do throws(ISO.`9945`.Kernel.Process.Error) {
                 try Kernel.Process.Kill.kill(id, .kill)
             } catch {

@@ -95,24 +95,6 @@ extension Process.Spawn {
         }
     }
 
-    #if !os(Windows)
-        internal static func _spawnVector(
-            _ configuration: Configuration
-        ) throws(Process.Error) -> [Swift.String] {
-            let resolved = try Executable.resolve(configuration.executable)
-            return [resolved, configuration.executable] + configuration.arguments
-        }
-        internal static func _spawnVectorIndex(_ index: Int) -> Int {
-            index == 0 ? 0 : index - 1
-        }
-    #endif
-    internal static func _flattenEnvironment(
-        _ environment: [Swift.String: Swift.String]
-    ) -> [Swift.String] {
-        environment.sorted { $0.key < $1.key }.map { key, value in
-            "\(key)=\(value)"
-        }
-    }
 }
 
 extension Process.Spawn.Executable {
@@ -360,35 +342,86 @@ extension Process.Spawn.Executable {
                 throw .spawn(error)
             }
 
-            let vector = try _spawnVector(configuration)
-            let environment = configuration.environment
-            let envp = environment.map(_flattenEnvironment) ?? []
-            do throws(Path.String.Error<ISO.`9945`.Kernel.Process.Error>) {
-                return try unsafe Path.scope.array(vector, envp) {
-                    (
-                        vectorPtr: UnsafePointer<UnsafePointer<Path.Char>?>,
-                        envpPtr: UnsafePointer<UnsafePointer<Path.Char>?>
-                    ) throws(ISO.`9945`.Kernel.Process.Error) -> ISO.`9945`.Kernel.Process.ID in
-                    guard let path = unsafe vectorPtr[0] else {
-                        preconditionFailure("spawn vector always contains the executable path")
-                    }
+            let environment = _environment(configuration)
+            let vector = try _spawnVector(configuration, environment: environment)
+            let entries = environment.map(_flattenEnvironment)
+            let strings = vector + (entries ?? [])
+            if let index = strings.firstIndex(where: { $0.contains(0) }) {
+                throw .invalidPath(index: _spawnVectorIndex(index))
+            }
+
+            return try unsafe _withPointers(to: vector, entries) {
+                (
+                    vectorPtr: UnsafePointer<UnsafePointer<Path.Char>?>,
+                    envpPtr: UnsafePointer<UnsafePointer<Path.Char>?>?
+                ) throws(Process.Error) -> ISO.`9945`.Kernel.Process.ID in
+                guard let path = unsafe vectorPtr[0] else {
+                    preconditionFailure("spawn vector always contains the executable path")
+                }
+                return try unsafe _spawn(
+                    configuration,
+                    path: path,
+                    argv: vectorPtr + 1,
+                    envp: envpPtr,
+                    actions: actions,
+                    isolation: isolated ? .isolated : .inherited
+                )
+            }
+        }
+
+        @unsafe
+        private static func _spawn(
+            _ configuration: Configuration,
+            path: UnsafePointer<Path.Char>,
+            argv: UnsafePointer<UnsafePointer<Path.Char>?>,
+            envp: UnsafePointer<UnsafePointer<Path.Char>?>?,
+            actions: borrowing ISO.`9945`.Kernel.Process.Spawn.Actions,
+            isolation: ISO.`9945`.Kernel.Process.Spawn.Isolation
+        ) throws(Process.Error) -> ISO.`9945`.Kernel.Process.ID {
+            let group: ISO.`9945`.Kernel.Process.Group.Target? =
+                switch configuration.group {
+                case .inherited: nil
+                case .own: configuration.session ? nil : .same
+                case .id(let id): .id(id)
+                }
+
+            #if os(macOS)
+                let quality = configuration.quality?.priority
+            #else
+                let quality: UInt32? = nil
+            #endif
+
+            if let identity = configuration.identity, identity != .init() {
+                do throws(ISO.`9945`.Kernel.Process.Spawn.Failure) {
                     return try unsafe ISO.`9945`.Kernel.Process.Spawn.spawn(
                         path: path,
-                        argv: vectorPtr + 1,
-                        envp: environment == nil ? nil : envpPtr,
+                        argv: argv,
+                        envp: envp,
                         actions: actions,
-                        isolation: isolated ? .isolated : .inherited,
-                        group: configuration.group == .own ? .same : nil
+                        isolation: isolation,
+                        group: group,
+                        session: configuration.session ? .new : .inherited,
+                        quality: quality,
+                        identity: identity
                     )
+                } catch {
+                    throw .launch(error)
                 }
-            } catch {
-                switch error {
-                case .conversion(.interiorNUL(let index)):
-                    throw .invalidPath(index: _spawnVectorIndex(index))
+            }
 
-                case .body(let posixError):
-                    throw .spawn(posixError)
-                }
+            do throws(ISO.`9945`.Kernel.Process.Error) {
+                return try unsafe ISO.`9945`.Kernel.Process.Spawn.spawn(
+                    path: path,
+                    argv: argv,
+                    envp: envp,
+                    actions: actions,
+                    isolation: isolation,
+                    group: group,
+                    session: configuration.session ? .new : .inherited,
+                    quality: quality
+                )
+            } catch {
+                throw .spawn(error)
             }
         }
         internal static func _closeWriteEnd(

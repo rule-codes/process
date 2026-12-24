@@ -45,7 +45,10 @@ extension Process.Spawn.Executable {
         }
         internal static func _searchPath(_ name: Swift.String) -> Swift.String? {
             guard let path = _environmentValue("PATH") else { return nil }
-            for directory in _splitSearchList(path) {
+            return _search(name, in: path)
+        }
+        internal static func _search(_ name: Swift.String, in list: Swift.String) -> Swift.String? {
+            for directory in _splitSearchList(list) {
                 let candidate: Swift.String
                 if directory.isEmpty {
                     candidate = name
