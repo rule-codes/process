@@ -46,6 +46,7 @@ let package = Package(
         .package(url: "https://github.com/rule-codes/clock", branch: "main"),
         .package(url: "https://github.com/rule-codes/stream", branch: "main"),
         .package(url: "https://github.com/rule-codes/standard-library-extensions", branch: "main"),
+        .package(url: "https://github.com/rule-codes/product", branch: "main", traits: ["Macro"]),
     ],
     targets: [
         .target(
@@ -112,6 +113,7 @@ let package = Package(
                 .product(name: "Thread Event", package: "thread", condition: .when(traits: ["IO"])),
                 .product(name: "Thread Event Stream", package: "thread", condition: .when(traits: ["IO"])),
                 .product(name: "Either", package: "either", condition: .when(traits: ["IO"])),
+                .product(name: "Product Macro", package: "product"),
             ],
             path: "Sources/Process"
         ),

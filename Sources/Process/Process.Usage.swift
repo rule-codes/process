@@ -1,3 +1,5 @@
+internal import Product_Macro
+
 #if os(Linux)
     internal import Linux_Kernel_Process
 #endif
@@ -10,6 +12,7 @@
 #endif
 
 extension Process {
+    @Memberwise
     @frozen public struct Usage: Sendable, Hashable {
         public var total: Total
         public var resident: Cardinal?
@@ -17,22 +20,6 @@ extension Process {
         public var virtual: Cardinal?
         public var threads: Cardinal?
         public var descriptors: Cardinal?
-
-        public init(
-            total: Total,
-            resident: Cardinal? = nil,
-            peak: Cardinal? = nil,
-            virtual: Cardinal? = nil,
-            threads: Cardinal? = nil,
-            descriptors: Cardinal? = nil
-        ) {
-            self.total = total
-            self.resident = resident
-            self.peak = peak
-            self.virtual = virtual
-            self.threads = threads
-            self.descriptors = descriptors
-        }
     }
 }
 

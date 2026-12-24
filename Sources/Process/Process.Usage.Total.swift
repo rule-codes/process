@@ -1,3 +1,5 @@
+internal import Product_Macro
+
 #if os(Linux)
     internal import Linux_Kernel_Process
 #endif
@@ -10,6 +12,7 @@
 #endif
 
 extension Process.Usage {
+    @Memberwise
     @frozen public struct Total: Sendable, Hashable {
         public var user: Swift.Duration
         public var system: Swift.Duration
@@ -17,22 +20,6 @@ extension Process.Usage {
         public var switches: Switches
         public var storage: Bytes?
         public var calls: Bytes?
-
-        public init(
-            user: Swift.Duration,
-            system: Swift.Duration,
-            faults: Faults,
-            switches: Switches,
-            storage: Bytes? = nil,
-            calls: Bytes? = nil
-        ) {
-            self.user = user
-            self.system = system
-            self.faults = faults
-            self.switches = switches
-            self.storage = storage
-            self.calls = calls
-        }
     }
 }
 
