@@ -51,7 +51,7 @@ extension Process.Watch {
             stalled(after: waited)
         }
         self.watch.withLock { $0 = watch }
-        warn(executor)
+        warn(executor, while: watch)
     }
 
     public func stop() {
@@ -65,12 +65,15 @@ extension Process.Watch {
         }
     }
 
-    func warn(_ executor: some TaskExecutor) {
-        let early = Thread.Watch(executor, every: .seconds(1), within: Self.late) { [self] waited in
-            write("watch: the executor is \(waited) late; \(Self.usage()); \(Self.pressure())")
-            warn(executor)
+    func warn(_ executor: some TaskExecutor, while running: Thread.Watch) {
+        watch.withLock { watch in
+            guard watch === running else { return }
+            let next = Thread.Watch(executor, every: .seconds(1), within: Self.late) { [self] waited in
+                write("watch: the executor is \(waited) late; \(Self.usage()); \(Self.pressure())")
+                warn(executor, while: running)
+            }
+            early.withLock { $0 = next }
         }
-        self.early.withLock { $0 = early }
     }
 
     public func note(_ line: Swift.String) {

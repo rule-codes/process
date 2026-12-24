@@ -1,6 +1,6 @@
 #if os(Linux)
 
-    import Process
+    @testable import Process
     import Synchronization
     import Testing
     import Thread
@@ -145,6 +145,18 @@
             blocked.open()
             executor.shutdown()
             #expect(lines.all.first?.hasPrefix("watch: the executor is ") == true)
+        }
+
+        @Test
+        func `a warning that ends after the stop starts no new watch`() throws {
+            let executor = Thread.Executor()
+            let watch = Process.Watch(writing: { _ in })
+            watch.start(on: executor, every: .seconds(60))
+            let running = try #require(watch.watch.withLock { $0 })
+            watch.stop()
+            watch.warn(executor, while: running)
+            #expect(watch.early.withLock { $0 == nil })
+            executor.shutdown()
         }
 
         @Test
