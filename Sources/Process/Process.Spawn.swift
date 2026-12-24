@@ -114,12 +114,17 @@ extension Process.Spawn.Executable {
             var iterator = Kernel.Environment.entries()
         #endif
         while let entry = iterator.next() {
-            do throws(UTF8.ValidationError) {
-                guard _environmentNamesMatch(Substring(try Swift.String(entry.name)), name) else { continue }
-                return try Swift.String(entry.value)
-            } catch {
-                continue
-            }
+            #if os(Windows)
+                guard _environmentNamesMatch(Substring(Swift.String(entry.name)), name) else { continue }
+                return Swift.String(entry.value)
+            #else
+                do throws(UTF8.ValidationError) {
+                    guard _environmentNamesMatch(Substring(try Swift.String(entry.name)), name) else { continue }
+                    return try Swift.String(entry.value)
+                } catch {
+                    continue
+                }
+            #endif
         }
         return nil
     }
@@ -131,11 +136,7 @@ extension Process.Spawn.Executable {
             var environment: [Swift.String: Swift.String] = [:]
             guard var iterator = Kernel.Environment.entries() else { return environment }
             while let entry = iterator.next() {
-                do throws(UTF8.ValidationError) {
-                    environment[try Swift.String(entry.name)] = try Swift.String(entry.value)
-                } catch {
-                    continue
-                }
+                environment[Swift.String(entry.name)] = Swift.String(entry.value)
             }
             return environment
         }
