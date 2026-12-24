@@ -80,7 +80,8 @@
                 arguments: ["/D", "/C", "(echo x>CONOUT$) && exit 0 || exit 3"]
             )
             configuration.windows.console = console
-            #expect(try Process.Spawn.run(configuration).status == .exited(code: code))
+            let status = try Process.Spawn.run(configuration).status
+            #expect(status == .exited(code: code), "\(status)")
         }
 
         @Test
