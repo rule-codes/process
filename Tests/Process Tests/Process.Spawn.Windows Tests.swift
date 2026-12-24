@@ -68,7 +68,7 @@
         }
 
         @Test(arguments: [
-            (Microsoft.Windows32.Kernel.Process.Spawn.Console.detached, Int32(3)),
+            (Microsoft.Windows32.Kernel.Process.Spawn.Console.detached, Int32(1)),
             (.windowless, Int32(0)),
         ])
         func `a detached child has no console`(
@@ -77,7 +77,7 @@
         ) throws {
             var configuration = Process.Spawn.Configuration(
                 executable: #"C:\Windows\System32\cmd.exe"#,
-                arguments: ["/D", "/C", "(echo x>CONOUT$) && exit 0 || exit 3"]
+                arguments: ["/D", "/C", "echo x>CONOUT$"]
             )
             configuration.windows.console = console
             let status = try Process.Spawn.run(configuration).status
