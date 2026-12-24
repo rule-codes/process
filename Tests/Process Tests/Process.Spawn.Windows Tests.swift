@@ -48,7 +48,7 @@
         @Test
         func `an inherited console is shared with the parent`() throws {
             var list: [DWORD] = Array(repeating: 0, count: 64)
-            let parent = GetConsoleProcessList(&list, 64)
+            let parent = unsafe GetConsoleProcessList(&list, 64)
             let answer = try Self.probe(.init())
             #expect(answer.contains("count=0;") == (parent == 0))
         }
@@ -140,9 +140,10 @@
             )
             let text = Swift.String(decoding: output.stdout ?? [], as: UTF8.self)
             let id = try #require(DWORD(text.filter(\.isNumber)))
-            if let grandchild = OpenProcess(DWORD(SYNCHRONIZE), false, id) {
-                defer { _ = CloseHandle(grandchild) }
-                #expect(WaitForSingleObject(grandchild, 5_000) == DWORD(WAIT_OBJECT_0))
+            if let grandchild = unsafe OpenProcess(DWORD(SYNCHRONIZE), false, id) {
+                defer { _ = unsafe CloseHandle(grandchild) }
+                let waited = unsafe WaitForSingleObject(grandchild, 5_000)
+                #expect(waited == DWORD(WAIT_OBJECT_0))
             }
         }
     }
