@@ -17,13 +17,21 @@
     extension Process.Spawn.Wiring {
         internal init(
             _ configuration: Process.Spawn.Configuration,
-            collecting: Swift.Bool
+            collecting: Swift.Bool,
+            interactive: Swift.Bool = false
         ) throws(Process.Error) {
             self.init()
 
             switch configuration.stdin {
             case .inherit: break
-            case .pipe, .stdout: throw .streamPolicyUnsupported
+            case .stdout: throw .streamPolicyUnsupported
+
+            case .pipe:
+                guard interactive else { throw .streamPolicyUnsupported }
+                let pipe = try Process.Spawn._makePipe()
+                input = try Self.copy(pipe.read)
+                feed = try Self.copy(pipe.write)
+
             case .null: input = try Self.open(try Self.nullDevice(), .read)
             case .descriptor(let lent): input = try Self.copy(lent.lent)
             case .file(let path, let mode): input = try Self.open(path, mode)
