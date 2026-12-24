@@ -38,9 +38,7 @@
             )
             configuration.windows = options
             let output = try Process.Spawn.run(configuration)
-            let text = Swift.String(decoding: (output.stdout ?? []) + (output.stderr ?? []), as: UTF8.self)
-            print("probe \(options.console): \(output.status) \(text)")
-            return text
+            return Swift.String(decoding: (output.stdout ?? []) + (output.stderr ?? []), as: UTF8.self)
         }
 
         private static func waiter(
@@ -69,9 +67,20 @@
             #expect(try Self.probe(.init(console: console)).contains("count=1;"))
         }
 
-        @Test
-        func `a detached child has no console`() throws {
-            #expect(try Self.probe(.init(console: .detached)).contains("count=0;"))
+        @Test(arguments: [
+            (Microsoft.Windows32.Kernel.Process.Spawn.Console.detached, Int32(3)),
+            (.windowless, Int32(0)),
+        ])
+        func `a detached child has no console`(
+            _ console: Microsoft.Windows32.Kernel.Process.Spawn.Console,
+            _ code: Int32
+        ) throws {
+            var configuration = Process.Spawn.Configuration(
+                executable: #"C:\Windows\System32\cmd.exe"#,
+                arguments: ["/D", "/C", "(echo x>CONOUT$) && exit 0 || exit 3"]
+            )
+            configuration.windows.console = console
+            #expect(try Process.Spawn.run(configuration).status == .exited(code: code))
         }
 
         @Test
