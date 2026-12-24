@@ -206,6 +206,12 @@
             actions: borrowing Microsoft.Windows32.Kernel.Process.Spawn.Actions,
             deadline: Deadline? = nil
         ) throws(Process.Error) -> Microsoft.Windows32.Kernel.Process.Spawn.Result {
+            guard configuration.name == nil, configuration.changes.isEmpty, !configuration.session,
+                configuration.lookup == .caller,
+                configuration.bytes.arguments.allSatisfy({ Swift.String(validating: $0, as: UTF8.self) != nil }),
+                configuration.bytes.environment?.values.allSatisfy({ Swift.String(validating: $0, as: UTF8.self) != nil })
+                    ?? true
+            else { throw .platformUnsupported }
 
             var commandLineString = _quoteWindowsCommandLineArgument(configuration.executable)
             for arg in configuration.arguments {

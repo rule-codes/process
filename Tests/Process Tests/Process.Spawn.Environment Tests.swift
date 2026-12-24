@@ -7,7 +7,8 @@
     struct `Process.Spawn.Environment Tests` {
         @Test
         func `is written as name=value entries in name order`() {
-            #expect(Process.Spawn._flattenEnvironment(["B": "2", "A": "1"]) == ["A=1", "B=2"])
+            let entries = Process.Spawn._flattenEnvironment([Array("B".utf8): Array("2".utf8), Array("A".utf8): Array("1".utf8)])
+            #expect(entries == [Array("A=1".utf8), Array("B=2".utf8)])
         }
 
         @Test

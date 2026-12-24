@@ -11,12 +11,13 @@
 
     extension Process.Spawn.Child {
         internal init(id: ISO.`9945`.Kernel.Process.ID, _ configuration: Process.Spawn.Configuration) {
-            self.init(id: id, grace: configuration.grace, group: configuration.group)
+            let group = configuration.session ? Process.Spawn.Group.own : configuration.group
+            self.init(id: id, grace: configuration.grace, group: group)
         }
 
         internal func signal(_ number: ISO.`9945`.Kernel.Signal.Number) {
             switch group {
-            case .inherited:
+            case .inherited, .id:
                 do throws(ISO.`9945`.Kernel.Process.Error) {
                     try Kernel.Process.Kill.kill(id, number)
                 } catch {

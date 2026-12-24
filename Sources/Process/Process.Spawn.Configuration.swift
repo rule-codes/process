@@ -1,15 +1,37 @@
 public import Cardinal
 public import Path
 
+#if !os(Windows)
+    public import Kernel
+#endif
+
+#if os(macOS)
+    public import Apple_Darwin_Kernel
+#endif
+
 extension Process.Spawn {
 
     public struct Configuration: Sendable {
 
         public let executable: Swift.String
 
-        public let arguments: [Swift.String]
+        public var bytes: Process.Spawn.Bytes
 
-        public let environment: [Swift.String: Swift.String]?
+        public var name: [UInt8]?
+
+        public var changes: [Swift.String: [UInt8]?] = [:]
+
+        public var lookup: Process.Spawn.Lookup = .caller
+
+        public var session: Swift.Bool = false
+
+        #if !os(Windows)
+            public var identity: ISO.`9945`.Kernel.Process.Spawn.Identity?
+        #endif
+
+        #if os(macOS)
+            public var quality: Apple.Darwin.Kernel.Thread.QoS?
+        #endif
 
         public let stdin: Process.Stream
 
@@ -23,7 +45,7 @@ extension Process.Spawn {
 
         public let grace: Swift.Duration
 
-        public let group: Process.Spawn.Group
+        public var group: Process.Spawn.Group
 
         public let limit: Cardinal?
 
@@ -41,8 +63,10 @@ extension Process.Spawn {
             limit: Cardinal? = nil
         ) {
             self.executable = executable
-            self.arguments = arguments
-            self.environment = environment
+            self.bytes = Process.Spawn.Bytes(
+                arguments: arguments.map { Swift.Array($0.utf8) },
+                environment: environment?.mapValues { Swift.Array($0.utf8) }
+            )
             self.stdin = stdin
             self.stdout = stdout
             self.stderr = stderr
@@ -52,6 +76,19 @@ extension Process.Spawn {
             self.group = group
             self.limit = limit
         }
+    }
+}
+
+extension Process.Spawn.Configuration {
+
+    public var arguments: [Swift.String] {
+        get { bytes.arguments.map { Swift.String(decoding: $0, as: UTF8.self) } }
+        set { bytes.arguments = newValue.map { Swift.Array($0.utf8) } }
+    }
+
+    public var environment: [Swift.String: Swift.String]? {
+        get { bytes.environment?.mapValues { Swift.String(decoding: $0, as: UTF8.self) } }
+        set { bytes.environment = newValue?.mapValues { Swift.Array($0.utf8) } }
     }
 }
 

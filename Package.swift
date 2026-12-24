@@ -91,6 +91,11 @@ let package = Package(
                     condition: .when(platforms: [.linux])
                 ),
                 .product(
+                    name: "Apple Darwin Kernel",
+                    package: "apple-darwin",
+                    condition: .when(platforms: [.macOS])
+                ),
+                .product(
                     name: "Apple Darwin Kernel Process",
                     package: "apple-darwin",
                     condition: .when(platforms: [.macOS])
