@@ -13,7 +13,7 @@
             $type = Add-Type -PassThru -Namespace Probe -Name Console -MemberDefinition @'
             [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
             public struct Startup {
-                public int cb; public string reserved; public string desktop; public string title;
+                public int cb; public System.IntPtr reserved, desktop, title;
                 public int x, y, width, height, columns, rows, fill, flags; public short show, reserved2;
                 public System.IntPtr reservedBytes, input, output, error;
             }
@@ -23,7 +23,8 @@
             $startup = New-Object Probe.Console+Startup
             [Probe.Console]::GetStartupInfoW([ref]$startup)
             $count = [Probe.Console]::GetConsoleProcessList((New-Object uint32[] 64), 64)
-            "count=$count;show=$($startup.show);title=$($startup.title);"
+            $title = [Runtime.InteropServices.Marshal]::PtrToStringUni($startup.title)
+            [Console]::Out.WriteLine("count=$count;show=$($startup.show);title=$title;")
             """#
 
         private static func probe(
