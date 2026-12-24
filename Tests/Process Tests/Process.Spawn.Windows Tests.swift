@@ -43,10 +43,10 @@
             return text
         }
 
-        private static func ping(
+        private static func waiter(
             group: Process.Spawn.Group = .inherited
         ) -> Process.Spawn.Configuration {
-            .init(executable: #"C:\Windows\System32\waitfor.exe"#, arguments: ["/t", "60", "ProcessSpawnWindowsTests"], group: group)
+            .init(executable: #"C:\Windows\System32\waitfor.exe"#, arguments: ["/t", "60", "ProcessSpawnWindows\(UInt32.random(in: .min ... .max))"], group: group)
         }
 
         @Test
@@ -82,7 +82,7 @@
 
         @Test
         func `a child in its own group ends on a console interrupt`() throws {
-            let handle = try Process.Spawn.spawn(Self.ping(group: .own))
+            let handle = try Process.Spawn.spawn(Self.waiter(group: .own))
             #expect(try !handle.exited(within: .seconds(1)))
             try handle.signal(.interrupt)
             #expect(try handle.exited(within: .seconds(10)))
@@ -90,7 +90,7 @@
 
         @Test
         func `a wrong password is the typed error and stays unprinted`() {
-            var configuration = Self.ping()
+            var configuration = Self.waiter()
             configuration.windows.credentials = .init(user: "no-such-user", password: .init("s3cret-word"))
             #expect(!"\(configuration)".contains("s3cret-word"))
             do throws(Process.Error) {
@@ -117,14 +117,14 @@
 
         @Test
         func `the exit code a child is ended with arrives`() throws {
-            let handle = try Process.Spawn.spawn(Self.ping())
+            let handle = try Process.Spawn.spawn(Self.waiter())
             try handle.terminate(code: 42)
             #expect(try handle.wait() == .exited(code: 42))
         }
 
         @Test
         func `an ending closes with a kill when a step goes unheeded`() throws {
-            let handle = try Process.Spawn.spawn(Self.ping())
+            let handle = try Process.Spawn.spawn(Self.waiter())
             let ending = Process.Spawn.Ending([.init(.close, wait: .milliseconds(100))])
             #expect(try handle.end(ending, code: 7) == .exited(code: 7))
         }
