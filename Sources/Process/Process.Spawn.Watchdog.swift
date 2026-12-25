@@ -7,11 +7,12 @@
             internal var thread: ISO.`9945`.Kernel.Thread.Handle?
             internal var shutdown: ISO.`9945`.Kernel.Pipe.Descriptors?
             internal var excess: ISO.`9945`.Kernel.Pipe.Descriptors?
-            internal let limit = Limit()
+            internal var limit: Limit?
             internal init() {
                 self.thread = nil
                 self.shutdown = nil
                 self.excess = nil
+                self.limit = nil
             }
         }
     }

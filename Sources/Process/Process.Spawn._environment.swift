@@ -50,8 +50,15 @@
             } else {
                 resolved = try Executable.resolve(configuration.executable)
             }
-            let first = configuration.name ?? Swift.Array(configuration.executable.utf8)
-            return [Swift.Array(resolved.utf8), first] + configuration.bytes.arguments
+            var vector: [[UInt8]] = []
+            vector.reserveCapacity(configuration.bytes.arguments.count + 2)
+            let path = Swift.Array(resolved.utf8)
+            vector.append(path)
+            vector.append(
+                configuration.name ?? (resolved == configuration.executable ? path : Swift.Array(configuration.executable.utf8))
+            )
+            vector.append(contentsOf: configuration.bytes.arguments)
+            return vector
         }
 
         internal static func _spawnVectorIndex(_ index: Int) -> Int {
@@ -66,20 +73,29 @@
                 UnsafePointer<UnsafePointer<Path.Char>?>?
             ) throws(Process.Error) -> ISO.`9945`.Kernel.Process.ID
         ) throws(Process.Error) -> ISO.`9945`.Kernel.Process.ID {
+            let strings = [vector, environment ?? []].joined()
             var storage: [Path.Char] = []
-            var offsets: [Int] = []
-            for string in vector + (environment ?? []) {
-                offsets.append(storage.count)
+            storage.reserveCapacity(strings.reduce(0) { $0 + $1.count + 1 })
+            for string in strings {
                 storage.append(contentsOf: string)
                 storage.append(0)
             }
 
             let outcome: Result<ISO.`9945`.Kernel.Process.ID, Process.Error> = storage.withUnsafeBufferPointer { bytes in
-                guard let base = bytes.baseAddress else {
+                guard var next = bytes.baseAddress else {
                     preconditionFailure("the vector holds at least the path")
                 }
-                var pointers: [UnsafePointer<Path.Char>?] = unsafe offsets.map { unsafe base + $0 }
-                unsafe pointers.insert(nil, at: vector.count)
+                var pointers: [UnsafePointer<Path.Char>?] = unsafe []
+                unsafe pointers.reserveCapacity(strings.count + 2)
+                for string in vector {
+                    unsafe pointers.append(next)
+                    unsafe next += string.count + 1
+                }
+                unsafe pointers.append(nil)
+                for string in environment ?? [] {
+                    unsafe pointers.append(next)
+                    unsafe next += string.count + 1
+                }
                 unsafe pointers.append(nil)
                 return pointers.withUnsafeBufferPointer { table in
                     guard let start = table.baseAddress else {

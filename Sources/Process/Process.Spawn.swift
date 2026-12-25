@@ -367,8 +367,7 @@ extension Process.Spawn.Executable {
             let environment = _environment(configuration)
             let vector = try _spawnVector(configuration, environment: environment)
             let entries = environment.map(_flattenEnvironment)
-            let strings = vector + (entries ?? [])
-            if let index = strings.firstIndex(where: { $0.contains(0) }) {
+            for (index, string) in [vector, entries ?? []].joined().enumerated() where string.contains(0) {
                 throw .invalidPath(index: _spawnVectorIndex(index))
             }
 
@@ -473,6 +472,11 @@ extension Process.Spawn.Executable {
             var stdoutDone = !wiring.stdout.isValid
             var stderrDone = !wiring.stderr.isValid
 
+            var entries = [
+                ISO.`9945`.Kernel.Poll.Entry(wiring.stdout, requested: [.input]),
+                ISO.`9945`.Kernel.Poll.Entry(wiring.stderr, requested: [.input]),
+            ]
+
             while !(stdoutDone && stderrDone) {
                 let ended = !drained.overflowed.isEmpty && _exited(child)
                 if ended {
@@ -481,10 +485,6 @@ extension Process.Spawn.Executable {
                     if stdoutDone && stderrDone { break }
                 }
 
-                var entries: [ISO.`9945`.Kernel.Poll.Entry] = []
-                entries.reserveCapacity(2)
-                entries.append(ISO.`9945`.Kernel.Poll.Entry(wiring.stdout, requested: [.input]))
-                entries.append(ISO.`9945`.Kernel.Poll.Entry(wiring.stderr, requested: [.input]))
                 if stdoutDone { entries[0].descriptor = -1 }
                 if stderrDone { entries[1].descriptor = -1 }
 
@@ -575,7 +575,8 @@ extension Process.Spawn.Executable {
                 let overflow = try _makePipe()
                 let shutdown = ISO.`9945`.Kernel.Poll.Entry(pipe.read, requested: [.input])
                 let overflowed = ISO.`9945`.Kernel.Poll.Entry(overflow.read, requested: [.input])
-                let limit = watchdog.limit
+                let limit = Watchdog.Limit()
+                watchdog.limit = limit
                 do throws(ISO.`9945`.Kernel.Thread.Error) {
                     watchdog.thread = try Kernel.Thread.create {
                         _watchdogBody(
@@ -639,7 +640,7 @@ extension Process.Spawn.Executable {
 
             }
             _ = consume shutdown
-            return limit.expired.load(ordering: .acquiring)
+            return limit?.expired.load(ordering: .acquiring) ?? false
         }
         internal static func _watchdogBody(
             shutdown: ISO.`9945`.Kernel.Poll.Entry,

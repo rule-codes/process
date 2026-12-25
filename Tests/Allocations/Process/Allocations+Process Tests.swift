@@ -40,6 +40,21 @@
         }
 
         @Test(.timeLimit(.minutes(1)))
+        func `Process.Spawn.run collects both streams`() {
+            let configuration = Process.Spawn.Configuration(
+                executable: Self.program,
+                arguments: ["a", "b"],
+                environment: [:],
+                stdout: .pipe,
+                stderr: .pipe
+            )
+            // CEILING: Beside the argument list and the child, both pipes are read into one buffer through one poll list.
+            Self.record("Process.Spawn.run(_:) collecting both streams", expected: 10) {
+                do { Benchmark.consume(try Process.Spawn.run(configuration)) } catch {}
+            }
+        }
+
+        @Test(.timeLimit(.minutes(1)))
         func `Process.Spawn.output waits without a thread`() async {
             let configuration = Self.quiet
             // CEILING: Beside the argument list and the child, the call registers its wait on the shared event actor.
