@@ -196,6 +196,14 @@
         }
 
         @Test(.timeLimit(.minutes(1)))
+        func `spawn starts the child in its directory`() throws {
+            let handle = try Process.Spawn.spawn(
+                .init(executable: "/bin/sh", arguments: ["-c", #"test "$(pwd)" = /usr"#], directory: try Path::Path(validating: "/usr"))
+            )
+            #expect(try handle.wait() == .exited(code: 0))
+        }
+
+        @Test(.timeLimit(.minutes(1)))
         func `a case a stream cannot take is refused`() {
             for configuration in [
                 Self.shell("true", stdin: .stdout),

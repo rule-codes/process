@@ -24,6 +24,7 @@ extension Process.Spawn {
             var wiring = try Wiring(configuration, collecting: false)
             var actions = try _makeActions()
             try wiring.wire(into: &actions)
+            try _addChdir(&actions, cwd: configuration.directory)
             let pid = try _spawnWithActions(configuration, actions: &actions)
             wiring.release()
 
@@ -95,7 +96,10 @@ extension Process.Spawn {
             guard configuration.stdin == .inherit, configuration.stdout == .inherit, configuration.stderr == .inherit
             else { throw .streamPolicyUnsupported }
         #endif
-        if configuration.directory != nil || configuration.limit != nil {
+        #if os(Windows)
+            guard configuration.directory == nil else { throw .streamPolicyUnsupported }
+        #endif
+        if configuration.limit != nil {
             throw .streamPolicyUnsupported
         }
     }

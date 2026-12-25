@@ -108,22 +108,6 @@
                     #expect(error == .streamPolicyUnsupported)
                 }
             }
-
-            @Test(.timeLimit(.minutes(1)))
-            func `spawn() rejects non-nil directory`() throws {
-                let directory = try Path::Path(validating: "/tmp")
-                do throws(Process.Error) {
-                    _ = try Process.Spawn.spawn(
-                        Process.Spawn.Configuration(
-                            executable: "/usr/bin/true",
-                            directory: directory
-                        )
-                    )
-                    Issue.record("expected throw")
-                } catch {
-                    #expect(error == .streamPolicyUnsupported)
-                }
-            }
         }
     }
 
