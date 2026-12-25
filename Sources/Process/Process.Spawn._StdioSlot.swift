@@ -289,8 +289,8 @@
                                             environment: envPtr.map { unsafe UnsafeMutableRawPointer(mutating: $0) },
                                             workingDirectory: cwdPtr,
                                             actions: actions,
-                                            options: options,
-                                            job: job
+                                            job: job,
+                                            options: options
                                         )
                                     }
                                 } else {
@@ -302,8 +302,8 @@
                                             environment: envPtr.map { unsafe UnsafeMutableRawPointer(mutating: $0) },
                                             workingDirectory: cwdPtr,
                                             actions: actions,
-                                            options: options,
-                                            job: job
+                                            job: job,
+                                            options: options
                                         )
 
                                     case .none:
