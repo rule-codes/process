@@ -45,7 +45,7 @@
             do throws(ISO.`9945`.Kernel.Signal.Error) {
                 _ = try ISO.`9945`.Kernel.Signal.Mask.change(.block, signals: .init(.pipe))
             } catch {
-                failed.withLock { $0 = .capture(.EINVAL) }
+                fail(.capture(.EINVAL))
                 return close()
             }
             descriptor.withLock { (descriptor: inout ISO.`9945`.Kernel.Descriptor) in
@@ -64,16 +64,20 @@
                         written += count
                     } catch {
                         guard case .platform(let failure) = error else {
-                            failed.withLock { $0 = .capture(.EINVAL) }
+                            fail(.capture(.EINVAL))
                             break
                         }
                         if failure.code.isInterrupted { continue }
-                        if failure.code != .EPIPE { failed.withLock { $0 = .capture(failure.code) } }
+                        if failure.code != .EPIPE { fail(.capture(failure.code)) }
                         break
                     }
                 }
             }
             close()
+        }
+
+        private func fail(_ error: Process.Error) {
+            failed.withLock { $0 = error }
         }
 
         private func close() {

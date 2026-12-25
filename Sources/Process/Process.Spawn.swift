@@ -445,18 +445,6 @@ extension Process.Spawn.Executable {
                 throw .spawn(error)
             }
         }
-        internal static func _closeWriteEnd(
-            _ pipe: consuming ISO.`9945`.Kernel.Pipe.Descriptors
-        ) throws(Process.Error) -> ISO.`9945`.Kernel.Descriptor {
-            do throws(ISO.`9945`.Kernel.Close.Error) {
-                return try ISO.`9945`.Kernel.Pipe.Close.write(pipe)
-            } catch {
-                switch error {
-                case .handle(let failure): throw .capture(failure.code)
-                case .platform(let failure): throw .capture(failure.code)
-                }
-            }
-        }
     }
 
     extension Process.Spawn {

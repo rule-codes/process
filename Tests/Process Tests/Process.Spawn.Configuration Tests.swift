@@ -132,6 +132,21 @@
         }
 
         @Test
+        func `arguments set as text reach the child and read back`() throws {
+            var configuration = Process.Spawn.Configuration(executable: "/bin/echo", stdout: .pipe)
+            configuration.arguments = ["first", "second"]
+            #expect(configuration.arguments == ["first", "second"])
+            #expect(try Child.line(configuration) == "first second")
+        }
+
+        @Test
+        func `a stated environment reads back as text, and an inherited one as nil`() {
+            let stated = Process.Spawn.Configuration(executable: "/bin/sh", environment: ["KEPT": "1"])
+            #expect(stated.environment == ["KEPT": "1"])
+            #expect(Process.Spawn.Configuration(executable: "/bin/sh").environment == nil)
+        }
+
+        @Test
         func `the child leads a new session`() throws {
             var configuration = Child.sleeper
             configuration.session = true
