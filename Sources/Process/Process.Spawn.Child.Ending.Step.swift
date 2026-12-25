@@ -1,4 +1,4 @@
-#if IO && !os(Windows)
+#if IO
     extension Process.Spawn.Child.Ending {
         internal enum Step: Sendable {
             case none

@@ -1,4 +1,4 @@
-#if IO && !os(Windows)
+#if IO
     extension Process.Child {
         internal enum Cause: Sendable {
             case exited

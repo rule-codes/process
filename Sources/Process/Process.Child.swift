@@ -38,3 +38,31 @@
         }
     }
 #endif
+
+#if IO && os(Windows)
+    public import Windows_Kernel_File
+    public import Thread_Completion_Stream
+
+    extension Process {
+
+        public struct Child: ~Copyable, Sendable {
+
+            public let id: UInt32
+
+            public let control: Control
+
+            public var input: Microsoft.Windows32.Kernel.Descriptor.Writer?
+
+            public var output: Microsoft.Windows32.Kernel.Descriptor.Reader?
+
+            public var errors: Microsoft.Windows32.Kernel.Descriptor.Reader?
+        }
+    }
+
+    extension Process.Child {
+
+        public func exited() async throws(Process.Error) {
+            try await control.exited()
+        }
+    }
+#endif

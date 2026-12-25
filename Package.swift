@@ -25,7 +25,10 @@ let package = Package(
         .package(
             url: "https://github.com/rule-codes/thread",
             branch: "main",
-            traits: [.trait(name: "Event", condition: .when(traits: ["IO"]))]
+            traits: [
+                .trait(name: "Event", condition: .when(traits: ["IO"])),
+                .trait(name: "Completion", condition: .when(traits: ["IO"])),
+            ]
         ),
         .package(
             url: "https://github.com/rule-codes/path",
@@ -113,6 +116,13 @@ let package = Package(
                 .product(name: "Thread Event", package: "thread", condition: .when(traits: ["IO"])),
                 .product(name: "Thread Event Stream", package: "thread", condition: .when(traits: ["IO"])),
                 .product(name: "Either", package: "either", condition: .when(traits: ["IO"])),
+                .product(name: "Byte", package: "byte", condition: .when(platforms: [.windows], traits: ["IO"])),
+                .product(name: "Thread Completion", package: "thread", condition: .when(platforms: [.windows], traits: ["IO"])),
+                .product(
+                    name: "Thread Completion Stream",
+                    package: "thread",
+                    condition: .when(platforms: [.windows], traits: ["IO"])
+                ),
                 .product(name: "Product Macro", package: "product"),
             ],
             path: "Sources/Process"
@@ -148,6 +158,11 @@ let package = Package(
                 .product(name: "Path", package: "path"),
                 .product(name: "Thread", package: "thread"),
                 .product(name: "Thread Event Stream", package: "thread", condition: .when(traits: ["IO"])),
+                .product(
+                    name: "Thread Completion Stream",
+                    package: "thread",
+                    condition: .when(platforms: [.windows], traits: ["IO"])
+                ),
                 .product(name: "Byte", package: "byte", condition: .when(traits: ["IO"])),
                 .product(name: "Clock Concurrency", package: "clock", condition: .when(traits: ["IO"])),
                 .product(name: "Either", package: "either", condition: .when(traits: ["IO"])),

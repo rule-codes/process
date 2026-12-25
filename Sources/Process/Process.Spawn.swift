@@ -46,20 +46,12 @@ extension Process.Spawn {
             return Process.Handle(child)
         #else
 
-            let actions: Microsoft.Windows32.Kernel.Process.Spawn.Actions
-            do throws(Microsoft.Windows32.Kernel.Process.Error) {
-                actions = try Microsoft.Windows32.Kernel.Process.Spawn.Actions()
-            } catch {
-                switch error {
-                case .create(let code), .wait(let code):
-                    throw .spawn(.create(code))
-
-                case .platform(let err):
-                    throw .spawn(.create(err.code))
-                }
-            }
+            var wiring = try Wiring(configuration, collecting: false)
+            var actions = try _makeActions()
+            try wiring.wire(into: &actions)
             let job = try _makeJob(configuration)
             let result = try _spawnWithActions(configuration, actions: actions, job: job)
+            wiring.release()
             return Process.Handle(processInfo: consume result, job: consume job)
         #endif
     }
@@ -92,10 +84,6 @@ extension Process.Spawn {
     internal static func _checkSpawnSupports(
         _ configuration: Configuration
     ) throws(Process.Error) {
-        #if os(Windows)
-            guard configuration.stdin == .inherit, configuration.stdout == .inherit, configuration.stderr == .inherit
-            else { throw .streamPolicyUnsupported }
-        #endif
         #if os(Windows)
             guard configuration.directory == nil else { throw .streamPolicyUnsupported }
         #endif
@@ -158,93 +146,38 @@ extension Process.Spawn.Executable {
             timeout: Swift.Duration,
             hooks: Capture.Hooks = .init()
         ) throws(Process.Error) -> Process.Output {
-            switch (configuration.stdout, configuration.stderr) {
-            case (.inherit, .inherit):
-                let actions = try _makeActions()
-                let deadline = try Deadline(
-                    timeout: timeout,
-                    keepsChildren: configuration.group == .own,
-                    termination: hooks.termination
-                )
-                let result = try _spawnWithActions(
-                    configuration,
-                    actions: actions,
-                    deadline: deadline
-                )
-                var capture = Capture(result: consume result, deadline: deadline, hooks: hooks)
-                defer { capture.cancel() }
-                return Process.Output(try capture.finish())
+            var wiring = try Wiring(configuration, collecting: true)
+            var actions = try _makeActions()
+            try wiring.wire(into: &actions)
+            let deadline = try Deadline(
+                timeout: timeout,
+                keepsChildren: configuration.group == .own,
+                termination: hooks.termination
+            )
+            let result = try _spawnWithActions(
+                configuration,
+                actions: actions,
+                deadline: deadline
+            )
+            wiring.release()
+            var capture = Capture(result: consume result, deadline: deadline, hooks: hooks)
+            defer { capture.cancel() }
 
-            case (.pipe, .inherit):
-                var actions = try _makeActions()
-                let pipe = try _makePipe()
-                try _wireChildHandle(pipe.write, into: &actions, slot: .stdout)
-                let deadline = try Deadline(
-                    timeout: timeout,
-                    keepsChildren: configuration.group == .own,
-                    termination: hooks.termination
-                )
-                let result = try _spawnWithActions(
-                    configuration,
-                    actions: actions,
-                    deadline: deadline
-                )
-                var capture = Capture(result: consume result, deadline: deadline, hooks: hooks)
-                defer { capture.cancel() }
-                let output = try capture.read(try _closeWriteEnd(pipe), stream: .stdout)
-                return Process.Output(try capture.finish(), stdout: output)
-
-            case (.inherit, .pipe):
-                var actions = try _makeActions()
-                let pipe = try _makePipe()
-                try _wireChildHandle(pipe.write, into: &actions, slot: .stderr)
-                let deadline = try Deadline(
-                    timeout: timeout,
-                    keepsChildren: configuration.group == .own,
-                    termination: hooks.termination
-                )
-                let result = try _spawnWithActions(
-                    configuration,
-                    actions: actions,
-                    deadline: deadline
-                )
-                var capture = Capture(result: consume result, deadline: deadline, hooks: hooks)
-                defer { capture.cancel() }
-                let output = try capture.read(try _closeWriteEnd(pipe), stream: .stderr)
-                return Process.Output(try capture.finish(), stderr: output)
-
-            case (.pipe, .pipe):
-                var actions = try _makeActions()
-                let outputPipe = try _makePipe()
-                let errorPipe = try _makePipe()
-                try _wireChildHandle(outputPipe.write, into: &actions, slot: .stdout)
-                try _wireChildHandle(errorPipe.write, into: &actions, slot: .stderr)
-                let deadline = try Deadline(
-                    timeout: timeout,
-                    keepsChildren: configuration.group == .own,
-                    termination: hooks.termination
-                )
-                let result = try _spawnWithActions(
-                    configuration,
-                    actions: actions,
-                    deadline: deadline
-                )
-                var capture = Capture(result: consume result, deadline: deadline, hooks: hooks)
-                defer { capture.cancel() }
-                let output = try _closeWriteEnd(outputPipe)
-                let error = try _closeWriteEnd(errorPipe)
-                try capture.start(consume error)
-                let captured = try capture.read(output, stream: .stdout)
-                let errors = try capture.collect()
-                return Process.Output(
-                    try capture.finish(),
-                    stdout: captured,
-                    stderr: errors
-                )
-
-            default:
-                throw .streamPolicyUnsupported
+            var captured: [UInt8]?
+            var complained: [UInt8]?
+            let errorRead = wiring.stderr.take()
+            if let read = wiring.stdout.take() {
+                if let errorRead {
+                    try capture.start(consume errorRead)
+                    captured = try capture.read(read, stream: .stdout)
+                    complained = try capture.collect()
+                } else {
+                    captured = try capture.read(read, stream: .stdout)
+                }
+            } else if let errorRead {
+                complained = try capture.read(errorRead, stream: .stderr)
             }
+            return Process.Output(try capture.finish(), stdout: captured, stderr: complained)
         }
     }
 #endif

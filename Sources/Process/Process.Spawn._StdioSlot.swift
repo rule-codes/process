@@ -11,132 +11,57 @@
         internal static func _runWithCapture(
             _ configuration: Configuration
         ) throws(Process.Error) -> Process.Output {
-            guard configuration.stdin == .inherit, configuration.limit == nil else {
-                throw .streamPolicyUnsupported
-            }
+            guard configuration.limit == nil else { throw .streamPolicyUnsupported }
 
             if let timeout = configuration.timeout {
                 return try capture(configuration, timeout: timeout)
             }
 
-            switch (configuration.stdout, configuration.stderr) {
-            case (.inherit, .inherit):
-                return try _runWithoutPipes(configuration)
-
-            case (.pipe, .inherit):
-                return try _runWithStdoutPipe(configuration)
-
-            case (.inherit, .pipe):
-                return try _runWithStderrPipe(configuration)
-
-            case (.pipe, .pipe):
-                return try _runWithBothPipes(configuration)
-
-            default:
-                throw .streamPolicyUnsupported
-            }
-        }
-    }
-
-    extension Process.Spawn {
-
-        @usableFromInline
-        internal static func _runWithoutPipes(
-            _ configuration: Configuration
-        ) throws(Process.Error) -> Process.Output {
-            let actions = try _makeActions()
-            let job = try _makeJob(configuration)
-            let result = try _spawnWithActions(configuration, actions: actions, job: job)
-            let handle = Process.Handle(processInfo: consume result, job: consume job)
-            let status = try handle.wait()
-            return Process.Output(status: status)
-        }
-
-        @usableFromInline
-        internal static func _runWithStdoutPipe(
-            _ configuration: Configuration
-        ) throws(Process.Error) -> Process.Output {
+            var wiring = try Wiring(configuration, collecting: true)
             var actions = try _makeActions()
-            let stdoutPipe = try _makePipe()
-
-            try _wireChildHandle(stdoutPipe.write, into: &actions, slot: .stdout)
-
+            try wiring.wire(into: &actions)
             let job = try _makeJob(configuration)
             let result = try _spawnWithActions(configuration, actions: actions, job: job)
-            let stdoutRead = try _closeWriteEnd(stdoutPipe)
-            let captured = try _drainBytes(stdoutRead)
-            let handle = Process.Handle(processInfo: consume result, job: consume job)
-            let status = try handle.wait()
-            return Process.Output(status: status, stdout: captured, stderr: nil)
-        }
+            wiring.release()
 
-        @usableFromInline
-        internal static func _runWithStderrPipe(
-            _ configuration: Configuration
-        ) throws(Process.Error) -> Process.Output {
-            var actions = try _makeActions()
-            let stderrPipe = try _makePipe()
+            var captured: [UInt8]?
+            var complained: [UInt8]?
+            let errorRead = wiring.stderr.take()
+            if let read = wiring.stdout.take() {
+                if let errorRead {
+                    let stderrDrain = _Drain()
+                    let stderrRaw = errorRead._rawValue
+                    let drainThread: Microsoft.Windows32.Kernel.Thread.Handle
+                    do throws(Microsoft.Windows32.Kernel.Thread.Error) {
+                        drainThread = try Microsoft.Windows32.Kernel.Thread.create {
+                            stderrDrain.result = Process.Spawn._drainRawHandle(stderrRaw)
+                        }
+                    } catch {
+                        switch error {
+                        case .create(let err), .index(let err), .join(let err), .description(let err),
+                            .priority(let err):
+                            throw .capture(err.code)
+                        }
+                    }
+                    let drained = _drainRawHandle(read._rawValue)
+                    do throws(Microsoft.Windows32.Kernel.Thread.Error) {
+                        try drainThread.join()
+                    } catch {
 
-            try _wireChildHandle(stderrPipe.write, into: &actions, slot: .stderr)
-
-            let job = try _makeJob(configuration)
-            let result = try _spawnWithActions(configuration, actions: actions, job: job)
-            let stderrRead = try _closeWriteEnd(stderrPipe)
-            let captured = try _drainBytes(stderrRead)
-            let handle = Process.Handle(processInfo: consume result, job: consume job)
-            let status = try handle.wait()
-            return Process.Output(status: status, stdout: nil, stderr: captured)
-        }
-
-        @usableFromInline
-        internal static func _runWithBothPipes(
-            _ configuration: Configuration
-        ) throws(Process.Error) -> Process.Output {
-            var actions = try _makeActions()
-            let stdoutPipe = try _makePipe()
-            let stderrPipe = try _makePipe()
-
-            try _wireChildHandle(stdoutPipe.write, into: &actions, slot: .stdout)
-            try _wireChildHandle(stderrPipe.write, into: &actions, slot: .stderr)
-
-            let job = try _makeJob(configuration)
-            let result = try _spawnWithActions(configuration, actions: actions, job: job)
-            let stdoutRead = try _closeWriteEnd(stdoutPipe)
-            let stderrRead = try _closeWriteEnd(stderrPipe)
-
-            let stderrDrain = _Drain()
-            let stderrRaw = stderrRead._rawValue
-            let drainThread: Microsoft.Windows32.Kernel.Thread.Handle
-            do throws(Microsoft.Windows32.Kernel.Thread.Error) {
-                drainThread = try Microsoft.Windows32.Kernel.Thread.create {
-                    stderrDrain.result = Process.Spawn._drainRawHandle(stderrRaw)
+                    }
+                    _ = consume errorRead
+                    captured = try drained.get()
+                    complained = try stderrDrain.result.get()
+                } else {
+                    captured = try _drainBytes(read)
                 }
-            } catch {
-                switch error {
-                case .create(let err), .index(let err), .join(let err), .description(let err), .priority(let err):
-                    throw .capture(err.code)
-                }
+            } else if let errorRead {
+                complained = try _drainBytes(errorRead)
             }
-
-            let stdoutResult = _drainRawHandle(stdoutRead._rawValue)
-            do throws(Microsoft.Windows32.Kernel.Thread.Error) {
-                try drainThread.join()
-            } catch {
-
-            }
-            _ = consume stdoutRead
-            _ = consume stderrRead
-
-            let capturedStdout = try stdoutResult.get()
-            let capturedStderr = try stderrDrain.result.get()
 
             let handle = Process.Handle(processInfo: consume result, job: consume job)
             let status = try handle.wait()
-            return Process.Output(
-                status: status,
-                stdout: capturedStdout,
-                stderr: capturedStderr
-            )
+            return Process.Output(status: status, stdout: captured, stderr: complained)
         }
     }
 
@@ -153,46 +78,6 @@
         {
             do throws(Microsoft.Windows32.Kernel.Process.Error) {
                 return try Microsoft.Windows32.Kernel.Process.Spawn.Actions()
-            } catch {
-                switch error {
-                case .create(let code), .wait(let code):
-                    throw .spawn(_processErrorFromCode(code))
-
-                case .platform(let err):
-                    throw .spawn(_processErrorFromCode(err.code))
-                }
-            }
-        }
-
-        @usableFromInline
-        internal static func _makePipe() throws(Process.Error)
-            -> Microsoft.Windows32.Kernel.Pipe.Descriptors
-        {
-            do throws(Microsoft.Windows32.Kernel.Pipe.Error) {
-                return try Microsoft.Windows32.Kernel.Pipe.pipe()
-            } catch {
-                switch error {
-                case .handle:
-                    throw .capture(.ERROR_INVALID_HANDLE)
-
-                case .platform(let e):
-                    throw .capture(e.code)
-                }
-            }
-        }
-
-        @usableFromInline
-        internal static func _wireChildHandle(
-            _ descriptor: borrowing Microsoft.Windows32.Kernel.Descriptor,
-            into actions: inout Microsoft.Windows32.Kernel.Process.Spawn.Actions,
-            slot: _StdioSlot
-        ) throws(Process.Error) {
-            do throws(Microsoft.Windows32.Kernel.Process.Error) {
-                try actions.markHandleInheritable(descriptor)
-                switch slot {
-                case .stdout: actions.setStdout(descriptor)
-                case .stderr: actions.setStderr(descriptor)
-                }
             } catch {
                 switch error {
                 case .create(let code), .wait(let code):
@@ -365,18 +250,6 @@
                 in
                 unsafe try body(buffer.baseAddress)
             }
-        }
-
-        @usableFromInline
-        internal static func _closeWriteEnd(
-            _ pipe: consuming Microsoft.Windows32.Kernel.Pipe.Descriptors
-        ) throws(Process.Error) -> Microsoft.Windows32.Kernel.Descriptor {
-
-            let pair = consume pipe.underlying
-            let read = pair.first
-
-            _ = pair.second
-            return read
         }
 
         @usableFromInline

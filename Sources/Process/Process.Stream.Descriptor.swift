@@ -1,5 +1,7 @@
 #if !os(Windows)
     public import Kernel
+#else
+    public import Windows_Kernel_File
 #endif
 
 extension Process.Stream {
@@ -11,6 +13,12 @@ extension Process.Stream {
 
             public init(_ descriptor: borrowing Kernel.Descriptor) {
                 self.lent = .init(descriptor)
+            }
+        #else
+            internal let lent: UInt
+
+            public init(_ descriptor: borrowing Microsoft.Windows32.Kernel.Descriptor) {
+                self.lent = descriptor._rawValue
             }
         #endif
     }

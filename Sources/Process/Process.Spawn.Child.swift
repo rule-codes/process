@@ -146,7 +146,7 @@
                 try await events.wait(exit: id)
                 return .exited(nil)
             } catch {
-                return .exited(error)
+                return .exited(.events(error))
             }
         }
 
@@ -221,6 +221,15 @@
             } catch {
                 throw .events(error)
             }
+        }
+    }
+#endif
+
+#if IO && os(Windows)
+    extension Process.Spawn {
+        internal struct Child: Sendable {
+            internal let control: Process.Child.Control
+            internal let grace: Swift.Duration
         }
     }
 #endif

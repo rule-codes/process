@@ -180,3 +180,213 @@
     }
 
 #endif
+
+#if os(Windows)
+    internal import Path
+    internal import Windows_Kernel_File
+    internal import Windows_Kernel_Process
+
+    extension Process.Spawn {
+        internal struct Wiring: ~Copyable {
+            private var childInput: Microsoft.Windows32.Kernel.Descriptor?
+            private var childOutput: Microsoft.Windows32.Kernel.Descriptor?
+            private var childErrors: Microsoft.Windows32.Kernel.Descriptor?
+            internal var input: Microsoft.Windows32.Kernel.Descriptor?
+            internal var stdout: Microsoft.Windows32.Kernel.Descriptor?
+            internal var stderr: Microsoft.Windows32.Kernel.Descriptor?
+            internal var bytes: [UInt8]?
+        }
+    }
+
+    extension Process.Spawn.Wiring {
+        internal init(
+            _ configuration: Process.Spawn.Configuration,
+            collecting: Swift.Bool,
+            interactive: Swift.Bool = false,
+            overlapped: Swift.Bool = false
+        ) throws(Process.Error) {
+            self.init()
+
+            switch configuration.stdin {
+            case .inherit: break
+            case .stdout: throw .streamPolicyUnsupported
+
+            case .pipe:
+                guard interactive else { throw .streamPolicyUnsupported }
+                try Self.pipe(.write, overlapped: overlapped, parent: &input, child: &childInput)
+
+            case .bytes(let given):
+                guard overlapped else { throw .streamPolicyUnsupported }
+                try Self.pipe(.write, overlapped: true, parent: &input, child: &childInput)
+                bytes = given
+
+            case .null: childInput = try Self.open(try Self.nullDevice(), .read)
+            case .descriptor(let lent): childInput = try Self.copy(lent.lent)
+            case .file(let path, let mode): childInput = try Self.open(path, mode)
+            }
+
+            switch configuration.stdout {
+            case .inherit: break
+            case .bytes, .stdout: throw .streamPolicyUnsupported
+            case .null: childOutput = try Self.open(try Self.nullDevice(), .write)
+            case .descriptor(let lent): childOutput = try Self.copy(lent.lent)
+            case .file(let path, let mode): childOutput = try Self.open(path, mode)
+
+            case .pipe:
+                guard collecting else { throw .streamPolicyUnsupported }
+                try Self.pipe(.read, overlapped: overlapped, parent: &stdout, child: &childOutput)
+            }
+
+            switch configuration.stderr {
+            case .inherit: break
+            case .bytes: throw .streamPolicyUnsupported
+            case .null: childErrors = try Self.open(try Self.nullDevice(), .write)
+            case .descriptor(let lent): childErrors = try Self.copy(lent.lent)
+            case .file(let path, let mode): childErrors = try Self.open(path, mode)
+
+            case .pipe:
+                guard collecting else { throw .streamPolicyUnsupported }
+                try Self.pipe(.read, overlapped: overlapped, parent: &stderr, child: &childErrors)
+
+            case .stdout:
+                if childOutput == nil {
+                    childErrors = try Self.standard(.output)
+                } else if let output = childOutput.take() {
+                    childErrors = try Self.copy(output._rawValue)
+                    childOutput = consume output
+                }
+            }
+
+            let redirected = childInput != nil || childOutput != nil || childErrors != nil
+            guard redirected else { return }
+            if childInput == nil { childInput = try Self.standard(.input) }
+            if childOutput == nil { childOutput = try Self.standard(.output) }
+            if childErrors == nil { childErrors = try Self.standard(.error) }
+        }
+
+        internal mutating func wire(
+            into actions: inout Microsoft.Windows32.Kernel.Process.Spawn.Actions
+        ) throws(Process.Error) {
+            do throws(Microsoft.Windows32.Kernel.Process.Error) {
+                if let descriptor = childInput.take() {
+                    try actions.markHandleInheritable(descriptor)
+                    actions.setStdin(descriptor)
+                    childInput = consume descriptor
+                }
+                if let descriptor = childOutput.take() {
+                    try actions.markHandleInheritable(descriptor)
+                    actions.setStdout(descriptor)
+                    childOutput = consume descriptor
+                }
+                if let descriptor = childErrors.take() {
+                    try actions.markHandleInheritable(descriptor)
+                    actions.setStderr(descriptor)
+                    childErrors = consume descriptor
+                }
+            } catch {
+                throw .spawn(error)
+            }
+        }
+
+        internal mutating func release() {
+            childInput = nil
+            childOutput = nil
+            childErrors = nil
+        }
+
+        private static func pipe(
+            _ end: Microsoft.Windows32.Kernel.Pipe.End,
+            overlapped: Swift.Bool,
+            parent: inout Microsoft.Windows32.Kernel.Descriptor?,
+            child: inout Microsoft.Windows32.Kernel.Descriptor?
+        ) throws(Process.Error) {
+            let made: Microsoft.Windows32.Kernel.Pipe.Descriptors
+            do throws(Microsoft.Windows32.Kernel.Pipe.Error) {
+                made =
+                    try overlapped
+                    ? Microsoft.Windows32.Kernel.Pipe.overlapped(end)
+                    : Microsoft.Windows32.Kernel.Pipe.pipe()
+            } catch {
+                switch error {
+                case .handle: throw .capture(.ERROR_INVALID_HANDLE)
+                case .platform(let failure): throw .capture(failure.code)
+                }
+            }
+            let pair = consume made.underlying
+            let read = pair.first
+            let write = pair.second
+            switch end {
+            case .read:
+                parent = consume read
+                child = consume write
+
+            case .write:
+                child = consume read
+                parent = consume write
+            }
+        }
+
+        private static func copy(
+            _ lent: UInt
+        ) throws(Process.Error) -> Microsoft.Windows32.Kernel.Descriptor {
+            do throws(Microsoft.Windows32.Kernel.Descriptor.Duplicate.Error) {
+                return try Microsoft.Windows32.Kernel.Descriptor.Duplicate.duplicate(rawValue: lent)
+            } catch {
+                throw duplication(error)
+            }
+        }
+
+        private static func standard(
+            _ stream: Microsoft.Windows32.Kernel.Descriptor.Standard
+        ) throws(Process.Error) -> Microsoft.Windows32.Kernel.Descriptor? {
+            do throws(Microsoft.Windows32.Kernel.Descriptor.Duplicate.Error) {
+                return try Microsoft.Windows32.Kernel.Descriptor.Duplicate.standard(stream)
+            } catch {
+                throw duplication(error)
+            }
+        }
+
+        private static func duplication(
+            _ error: Microsoft.Windows32.Kernel.Descriptor.Duplicate.Error
+        ) -> Process.Error {
+            switch error {
+            case .handle: .capture(.ERROR_INVALID_HANDLE)
+            case .tooManyOpen: .capture(.ERROR_TOO_MANY_OPEN_FILES)
+            case .platform(let failure): .capture(failure.code)
+            }
+        }
+
+        private static func nullDevice() throws(Process.Error) -> Path::Path {
+            do {
+                return try Path::Path(validating: "NUL")
+            } catch {
+                preconditionFailure("the null device's name holds no NUL byte")
+            }
+        }
+
+        private static func open(
+            _ path: Path::Path,
+            _ mode: Process.Stream.Mode
+        ) throws(Process.Error) -> Microsoft.Windows32.Kernel.Descriptor {
+            let access: Microsoft.Windows32.Kernel.File.Open.Mode
+            var options: Microsoft.Windows32.Kernel.File.Open.Options = []
+            switch mode {
+            case .read:
+                access = .read
+
+            case .write:
+                access = .write
+                options.formUnion([.create, .truncate])
+
+            case .append:
+                access = .write
+                options.formUnion([.create, .append])
+            }
+            do throws(Microsoft.Windows32.Kernel.File.Open.Error) {
+                return try Microsoft.Windows32.Kernel.File.Open.open(path: path, mode: access, options: options)
+            } catch {
+                throw .open(error)
+            }
+        }
+    }
+#endif

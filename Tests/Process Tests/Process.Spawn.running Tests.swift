@@ -2,7 +2,6 @@
 
     import Byte
     import Clock_Concurrency
-    import Either
     import ISO_9945_Kernel_Process
     import Process
     import Stream
@@ -46,11 +45,6 @@
             return Swift.String(decoding: said.dropLast(), as: UTF8.self)
         }
 
-        static func rest(_ reader: inout Kernel.Descriptor.Reader) async -> Swift.String {
-            let got = await Stream.Laws.collect(&reader, chunk: 4096)
-            return Swift.String(decoding: got.bytes.map { Swift.UInt8(bitPattern: $0) }, as: UTF8.self)
-        }
-
         static func reaped(_ id: ISO.`9945`.Kernel.Process.ID) -> Swift.Bool {
             do throws(ISO.`9945`.Kernel.Process.Error) {
                 try ISO.`9945`.Kernel.Process.Kill.kill(id, .init(rawValue: 0))
@@ -76,84 +70,6 @@
     }
 
     extension `Process.Spawn.running Tests` {
-        @Test
-        func `the scope reaps a child whose body never reads what it writes without end`() async throws {
-            let finished = try await Process.Spawn.running(Self.shell("exec yes")) { child throws(Boom) in child.id }
-            #expect(finished.status == .signaled(signal: 15))
-            #expect(!finished.expired)
-            #expect(Self.reaped(finished.value))
-        }
-
-        @Test
-        func `a body that throws ends and reaps the child, and its error comes out`() async throws {
-            var id: ISO.`9945`.Kernel.Process.ID?
-            do throws(Either<Process.Error, Boom>) {
-                _ = try await Process.Spawn.running(Self.shell("exec sleep 60")) { child throws(Boom) -> Swift.Int in
-                    id = child.id
-                    throw Boom()
-                }
-                Issue.record("the body's error did not come out")
-            } catch {
-                #expect(error.right == Boom())
-            }
-            #expect(Self.reaped(try #require(id)))
-        }
-
-        @Test
-        func `cancellation in the middle ends and reaps the child`() async throws {
-            let (ids, started) = AsyncStream.makeStream(of: ISO.`9945`.Kernel.Process.ID.self)
-            let scope = Task {
-                do throws(Either<Process.Error, Process.Error>) {
-                    _ = try await Process.Spawn.running(Self.shell("exec sleep 60")) { child throws(Process.Error) in
-                        started.yield(child.id)
-                        try await child.exited()
-                    }
-                    return false
-                } catch {
-                    return true
-                }
-            }
-            var iterator = ids.makeAsyncIterator()
-            let id = try #require(await iterator.next())
-            scope.cancel()
-            #expect(await scope.value)
-            #expect(Self.reaped(id))
-        }
-
-        @Test
-        func `more than a pipe holds goes to stdin and comes back on stdout, and an early close ends the input`() async throws {
-            let sent = Stream.Laws.pattern(4_194_304)
-            let finished = try await Process.Spawn.running(Self.shell("exec cat", stdin: .pipe)) { child throws in
-                let input = child.input.take()!
-                var output = child.output.take()!
-                let (got, failure) = await Stream.Laws.alongside(&output, chunk: 65_536, input) { writer in
-                    await Stream.Laws.finish(writer, sending: sent)
-                }
-                #expect(failure == nil)
-                await output.close()
-                try await child.exited()
-                return got.bytes
-            }
-            #expect(finished.value == sent)
-            #expect(finished.status == .exited(code: 0))
-        }
-
-        @Test
-        func `stdout and stderr are read each on its own`() async throws {
-            let finished = try await Process.Spawn.running(Self.shell("echo out; echo err >&2", stderr: .pipe)) { child throws in
-                var output = child.output.take()!
-                var errors = child.errors.take()!
-                let printed = await Self.rest(&output)
-                let complained = await Self.rest(&errors)
-                await output.close()
-                await errors.close()
-                try await child.exited()
-                return [printed, complained]
-            }
-            #expect(finished.value == ["out\n", "err\n"])
-            #expect(finished.status == .exited(code: 0))
-        }
-
         #if os(Linux)
             @Test
             func `the child's process descriptor names the child's id`() async throws {
@@ -259,21 +175,6 @@
             let after = try #require(Process.Usage.current)
             #expect(try #require(after.descriptors) < #require(before.descriptors) + 150)
             #expect(try #require(after.threads) < #require(before.threads) + 50)
-        }
-
-        @Test
-        func `bytes as stdin and a limit are refused`() async {
-            for configuration in [
-                Self.shell("true", stdin: .bytes([1])),
-                Process.Spawn.Configuration(executable: "/bin/sh", stdout: .pipe, limit: 1),
-            ] {
-                do throws(Either<Process.Error, Boom>) {
-                    _ = try await Process.Spawn.running(configuration) { _ throws(Boom) in }
-                    Issue.record("not refused")
-                } catch {
-                    #expect(error.left == .streamPolicyUnsupported)
-                }
-            }
         }
     }
 

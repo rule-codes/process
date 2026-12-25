@@ -1,10 +1,8 @@
-#if IO && !os(Windows)
-    internal import Kernel_Event
-    internal import Thread_Event
+#if IO
 
     extension Process.Spawn.Child {
         internal enum Event: Sendable {
-            case exited(Kernel.Event.Failure?)
+            case exited(Process.Error?)
             case drained(Stream, Result<Process.Spawn.Child.Drain, Process.Error>)
             case fed(Process.Error?)
             case discarded

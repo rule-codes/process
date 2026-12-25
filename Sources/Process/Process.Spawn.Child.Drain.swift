@@ -1,4 +1,4 @@
-#if IO && !os(Windows)
+#if IO
     extension Process.Spawn.Child {
         internal struct Drain: Sendable {
             internal let bytes: [UInt8]

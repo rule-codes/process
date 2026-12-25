@@ -112,8 +112,37 @@ extension Process.Handle {
     extension Process.Handle: Swift.Hashable {}
 #endif
 
+#if IO && os(Windows)
+    extension Process.Handle {
+
+        public consuming func wait() async throws(Process.Error) -> Process.Status {
+            do throws(Microsoft.Windows32.Kernel.Process.Error) {
+                _ = try await awaitExit()
+            } catch {
+                throw .wait(error)
+            }
+            guard !Task.isCancelled else { throw .cancelled }
+            return try status()
+        }
+    }
+#endif
+
 #if os(Windows)
     extension Process.Handle {
+        #if IO
+            internal borrowing func awaitExit() async throws(Microsoft.Windows32.Kernel.Process.Error) -> Swift.Bool {
+                try await Microsoft.Windows32.Kernel.Process.exited(_spawnResult.processHandle)
+            }
+        #endif
+
+        internal borrowing func status() throws(Process.Error) -> Process.Status {
+            do throws(Microsoft.Windows32.Kernel.Process.Error) {
+                let code = try Microsoft.Windows32.Kernel.Process.Exit.code(of: _spawnResult.processHandle)
+                return .exited(code: Int32(bitPattern: code))
+            } catch {
+                throw .wait(error)
+            }
+        }
 
         public borrowing func resume() throws(Process.Error) {
             do throws(Microsoft.Windows32.Kernel.Process.Error) {

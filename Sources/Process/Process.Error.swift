@@ -5,7 +5,11 @@
         public import Thread_Event
     #endif
 #else
-    internal import Windows_Kernel_Process
+    public import Windows_Kernel_File
+    public import Windows_Kernel_Process
+    #if IO
+        public import Thread_Completion
+    #endif
 #endif
 
 extension Process {
@@ -28,6 +32,8 @@ extension Process {
             case spawn(Microsoft.Windows32.Kernel.Process.Error)
 
             case wait(Microsoft.Windows32.Kernel.Process.Error)
+
+            case open(Microsoft.Windows32.Kernel.File.Open.Error)
         #endif
 
         case unrecognizedStatus
@@ -42,6 +48,10 @@ extension Process {
 
         #if IO && !os(Windows)
             case events(Kernel.Event.Failure)
+        #endif
+
+        #if IO && os(Windows)
+            case completion(Kernel.Completion.Failure)
         #endif
     }
 }

@@ -1,4 +1,4 @@
-#if IO && !os(Windows)
+#if IO
     extension Process.Spawn.Child {
         internal struct Ending: Sendable {
             internal var stdout: [UInt8]?
@@ -32,7 +32,7 @@
             case .exited(let error):
                 exited = true
                 guard let error else { return stopping ? .kill : .none }
-                return fail(.events(error))
+                return fail(error)
 
             case .drained(let stream, .success(let drained)):
                 draining -= 1
