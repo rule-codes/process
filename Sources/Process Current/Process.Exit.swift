@@ -1,3 +1,5 @@
+public import Process
+
 #if canImport(Darwin) || canImport(Glibc) || canImport(Musl)
     public import POSIX_Kernel_Process
 #elseif os(Windows)

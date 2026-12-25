@@ -10,12 +10,14 @@ Licence: AGPL 3.0 only, or the [commercial licence](https://rule.codes/licence),
 
 - `.package(url: "https://github.com/rule-codes/process", branch: "main")`
 - `.product(name: "Process", package: "process")`
+- `.product(name: "Process Current", package: "process")`
 - `.product(name: "Process Interface", package: "process")`, which needs `traits: ["Interface"]` on the `.package` line
 - `.product(name: "Process Benchmark", package: "process")`, which needs `traits: ["Benchmark"]` on the `.package` line
 
 ## Products
 
 - `Process` (library)
+- `Process Current` (library)
 - `Process Interface` (library)
 - `Process Benchmark` (library)
 

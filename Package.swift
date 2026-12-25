@@ -13,6 +13,7 @@ let package = Package(
     ],
     products: [
         .library(name: "Process", targets: ["Process"]),
+        .library(name: "Process Current", targets: ["Process Current"]),
         .library(name: "Process Interface", targets: ["Process Interface"]),
         .library(name: "Process Benchmark", targets: ["Process Benchmark"]),
     ],
@@ -46,6 +47,7 @@ let package = Package(
         .package(url: "https://github.com/rule-codes/iso-9945", branch: "main"),
         .package(url: "https://github.com/rule-codes/interface", branch: "main"),
         .package(url: "https://github.com/rule-codes/byte", branch: "main"),
+        .package(url: "https://github.com/rule-codes/cardinal", branch: "main"),
         .package(url: "https://github.com/rule-codes/clock", branch: "main"),
         .package(url: "https://github.com/rule-codes/stream", branch: "main"),
         .package(url: "https://github.com/rule-codes/standard-library-extensions", branch: "main"),
@@ -61,11 +63,6 @@ let package = Package(
 
                 .product(
                     name: "POSIX Kernel File",
-                    package: "posix",
-                    condition: .when(platforms: [.macOS, .iOS, .tvOS, .watchOS, .visionOS, .linux])
-                ),
-                .product(
-                    name: "POSIX Kernel Process",
                     package: "posix",
                     condition: .when(platforms: [.macOS, .iOS, .tvOS, .watchOS, .visionOS, .linux])
                 ),
@@ -90,14 +87,44 @@ let package = Package(
                     condition: .when(platforms: [.windows])
                 ),
                 .product(
-                    name: "Linux Kernel Process",
-                    package: "linux-kernel",
-                    condition: .when(platforms: [.linux])
-                ),
-                .product(
                     name: "Apple Darwin Kernel",
                     package: "apple-darwin",
                     condition: .when(platforms: [.macOS])
+                ),
+                .product(name: "Cardinal", package: "cardinal"),
+                .product(name: "ISO 9899 String", package: "iso-9899"),
+                .product(name: "Standard Library Extensions", package: "standard-library-extensions"),
+                .product(name: "Thread Event", package: "thread", condition: .when(traits: ["IO"])),
+                .product(name: "Thread Event Stream", package: "thread", condition: .when(traits: ["IO"])),
+                .product(name: "Either", package: "either", condition: .when(traits: ["IO"])),
+                .product(name: "Byte", package: "byte", condition: .when(platforms: [.windows], traits: ["IO"])),
+                .product(name: "Thread Completion", package: "thread", condition: .when(platforms: [.windows], traits: ["IO"])),
+                .product(
+                    name: "Thread Completion Stream",
+                    package: "thread",
+                    condition: .when(platforms: [.windows], traits: ["IO"])
+                ),
+            ],
+            path: "Sources/Process"
+        ),
+        .target(
+            name: "Process Current",
+            dependencies: [
+                .target(name: "Process"),
+                .product(
+                    name: "POSIX Kernel Process",
+                    package: "posix",
+                    condition: .when(platforms: [.macOS, .iOS, .tvOS, .watchOS, .visionOS, .linux])
+                ),
+                .product(
+                    name: "Windows Kernel Process",
+                    package: "windows",
+                    condition: .when(platforms: [.windows])
+                ),
+                .product(
+                    name: "Linux Kernel Process",
+                    package: "linux-kernel",
+                    condition: .when(platforms: [.linux])
                 ),
                 .product(
                     name: "Apple Darwin Kernel Process",
@@ -110,22 +137,9 @@ let package = Package(
                     condition: .when(platforms: [.macOS, .iOS, .tvOS, .watchOS, .visionOS, .linux])
                 ),
                 .product(name: "Error", package: "error"),
-                .product(name: "ISO 9899 String", package: "iso-9899"),
-                .product(name: "Standard Library Extensions", package: "standard-library-extensions"),
                 .product(name: "Thread", package: "thread"),
-                .product(name: "Thread Event", package: "thread", condition: .when(traits: ["IO"])),
-                .product(name: "Thread Event Stream", package: "thread", condition: .when(traits: ["IO"])),
-                .product(name: "Either", package: "either", condition: .when(traits: ["IO"])),
-                .product(name: "Byte", package: "byte", condition: .when(platforms: [.windows], traits: ["IO"])),
-                .product(name: "Thread Completion", package: "thread", condition: .when(platforms: [.windows], traits: ["IO"])),
-                .product(
-                    name: "Thread Completion Stream",
-                    package: "thread",
-                    condition: .when(platforms: [.windows], traits: ["IO"])
-                ),
                 .product(name: "Product Macro", package: "product"),
-            ],
-            path: "Sources/Process"
+            ]
         ),
         .target(
             name: "Process Interface",
@@ -139,6 +153,7 @@ let package = Package(
             name: "Process Benchmark",
             dependencies: [
                 .target(name: "Process"),
+                .target(name: "Process Current"),
                 .product(name: "Benchmark", package: "benchmark", condition: .when(traits: ["Benchmark"])),
             ]
         ),
@@ -147,6 +162,7 @@ let package = Package(
             dependencies: [
                 .target(name: "Process Benchmark"),
                 .target(name: "Process"),
+                .target(name: "Process Current"),
                 .product(name: "Benchmark", package: "benchmark", condition: .when(traits: ["Benchmark"])),
             ]
         ),
@@ -154,6 +170,7 @@ let package = Package(
             name: "Process Tests",
             dependencies: [
                 .target(name: "Process"),
+                .target(name: "Process Current"),
                 .target(name: "Process Interface"),
                 .product(name: "Path", package: "path"),
                 .product(name: "Thread", package: "thread"),

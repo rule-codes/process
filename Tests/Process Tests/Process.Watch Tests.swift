@@ -1,6 +1,7 @@
 #if os(Linux)
 
     @testable import Process
+    @testable import Process_Current
     import Synchronization
     import Testing
     import Thread

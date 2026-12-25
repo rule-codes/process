@@ -1,6 +1,7 @@
 #if Benchmark
     public import Benchmark
     public import Process
+    public import Process_Current
 
     extension Benchmark.Probe
     where

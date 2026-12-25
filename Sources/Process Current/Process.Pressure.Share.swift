@@ -1,3 +1,5 @@
+public import Process
+
 #if os(Linux)
     internal import Linux_Kernel_Process
 #endif

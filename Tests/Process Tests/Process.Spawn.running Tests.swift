@@ -4,6 +4,7 @@
     import Clock_Concurrency
     import ISO_9945_Kernel_Process
     import Process
+    import Process_Current
     import Stream
     import Stream_Test_Support
     import Testing

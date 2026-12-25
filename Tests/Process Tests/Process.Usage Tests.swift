@@ -1,6 +1,7 @@
 #if os(macOS) || os(Linux)
 
     import Process
+    import Process_Current
     import Testing
 
     @Suite

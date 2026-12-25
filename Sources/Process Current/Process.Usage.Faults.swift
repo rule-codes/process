@@ -1,3 +1,5 @@
+public import Process
+
 extension Process.Usage {
     @frozen public struct Faults: Sendable, Hashable {
         public var minor: Cardinal

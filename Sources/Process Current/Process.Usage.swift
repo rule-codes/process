@@ -1,3 +1,4 @@
+public import Process
 internal import Product_Macro
 
 #if os(Linux)

@@ -3,6 +3,7 @@
     import Byte
     import Either
     import Process
+    import Process_Current
     import Stream
     import Stream_Test_Support
     import Testing

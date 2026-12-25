@@ -1,6 +1,7 @@
 #if Benchmark && !os(Windows)
     import Benchmark
     import Process
+    import Process_Current
     import Process_Benchmark
     import Testing
 
