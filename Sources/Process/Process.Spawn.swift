@@ -9,7 +9,7 @@ internal import ISO_9899_String
 
 extension Process {
 
-    @frozen public enum Spawn: Sendable {}
+    public enum Spawn: Sendable {}
 }
 
 extension Process.Spawn {

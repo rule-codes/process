@@ -1,9 +1,20 @@
-#if !os(Windows)
-
+#if os(Windows)
+    internal import Windows_Kernel_File
+#else
     internal import Kernel
+#endif
 
-    extension Process.Spawn {
-        internal struct Wiring: ~Copyable {
+extension Process.Spawn {
+    internal struct Wiring: ~Copyable {
+        #if os(Windows)
+            private var childInput: Microsoft.Windows32.Kernel.Descriptor?
+            private var childOutput: Microsoft.Windows32.Kernel.Descriptor?
+            private var childErrors: Microsoft.Windows32.Kernel.Descriptor?
+            internal var input: Microsoft.Windows32.Kernel.Descriptor?
+            internal var stdout: Microsoft.Windows32.Kernel.Descriptor?
+            internal var stderr: Microsoft.Windows32.Kernel.Descriptor?
+            internal var bytes: [UInt8]?
+        #else
             internal var input = ISO.`9945`.Kernel.Descriptor.invalid
             internal var output = ISO.`9945`.Kernel.Descriptor.invalid
             internal var diagnostics = ISO.`9945`.Kernel.Descriptor.invalid
@@ -11,9 +22,11 @@
             internal var stdout = ISO.`9945`.Kernel.Descriptor.invalid
             internal var stderr = ISO.`9945`.Kernel.Descriptor.invalid
             internal var bytes: [UInt8]?
-        }
+        #endif
     }
+}
 
+#if !os(Windows)
     extension Process.Spawn.Wiring {
         internal init(
             _ configuration: Process.Spawn.Configuration,
@@ -183,20 +196,7 @@
 
 #if os(Windows)
     internal import Path
-    internal import Windows_Kernel_File
     internal import Windows_Kernel_Process
-
-    extension Process.Spawn {
-        internal struct Wiring: ~Copyable {
-            private var childInput: Microsoft.Windows32.Kernel.Descriptor?
-            private var childOutput: Microsoft.Windows32.Kernel.Descriptor?
-            private var childErrors: Microsoft.Windows32.Kernel.Descriptor?
-            internal var input: Microsoft.Windows32.Kernel.Descriptor?
-            internal var stdout: Microsoft.Windows32.Kernel.Descriptor?
-            internal var stderr: Microsoft.Windows32.Kernel.Descriptor?
-            internal var bytes: [UInt8]?
-        }
-    }
 
     extension Process.Spawn.Wiring {
         internal init(

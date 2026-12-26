@@ -1,6 +1,6 @@
 extension Process.Spawn {
 
-    @frozen public enum Executable: Sendable {}
+    public enum Executable: Sendable {}
 }
 
 extension Process.Spawn.Executable {
