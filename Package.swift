@@ -23,6 +23,7 @@ let package = Package(
         .trait(name: "Benchmark", description: "Process Benchmark: a benchmark probe of what the process used, over Benchmark"),
     ],
     dependencies: [
+        .package(url: "https://github.com/rule-codes/string", branch: "main"),
         .package(
             url: "https://github.com/rule-codes/thread",
             branch: "main",
@@ -59,6 +60,7 @@ let package = Package(
             dependencies: [
                 .product(name: "Kernel", package: "kernel"),
                 .product(name: "Kernel Event", package: "kernel"),
+                .product(name: "String", package: "string"),
                 .product(name: "Path", package: "path"),
 
                 .product(

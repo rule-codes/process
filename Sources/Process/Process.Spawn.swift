@@ -186,6 +186,7 @@ extension Process.Spawn.Executable {
 
     internal import Path
     internal import Kernel
+    internal import String
     internal import Kernel_Event
     internal import POSIX_Kernel_File
     internal import Synchronization
