@@ -14,6 +14,34 @@ Licence: AGPL 3.0 only, or the [commercial licence](https://rule.codes/licence),
 - `.product(name: "Process Interface", package: "process")`, which needs `traits: ["Interface"]` on the `.package` line
 - `.product(name: "Process Benchmark", package: "process")`, which needs `traits: ["Benchmark"]` on the `.package` line
 
+Module `Async` here has the same name as the one of vapor/core; to use both, write:
+
+`.product(name: "Async", package: "core", moduleAliases: ["Async": "VaporAsync"])`
+
+Module `Either` here has the same name as the one of pointfreeco/swift-prelude; to use both, write:
+
+`.product(name: "Either", package: "swift-prelude", moduleAliases: ["Either": "PointFreeEither"])`
+
+Module `Lazy` here has the same name as the one of guillermomuntaner/Burritos; to use both, write:
+
+`.product(name: "Burritos", package: "Burritos", moduleAliases: ["Lazy": "BurritosLazy"])`
+
+Module `Path` here has the same name as the one of mxcl/path.swift; to use both, write:
+
+`.product(name: "Path", package: "path.swift", moduleAliases: ["Path": "MXPath"])`
+
+Module `Path` here has the same name as the one of mxcl/swift-sh, and no alias is known to build both into one app.
+
+Module `Storage` here has the same name as the one of supabase/supabase-swift; to use both, write:
+
+`.product(name: "Storage", package: "supabase-swift", moduleAliases: ["Storage": "SupabaseStorage"])`
+
+Module `Tagged` here has the same name as the one of pointfreeco/swift-tagged; to use both, write:
+
+`.product(name: "Tagged", package: "swift-tagged", moduleAliases: ["Tagged": "PointFreeTagged"])`
+
+Module `XML` here has the same name as the one of apple/swift-mmio, and no alias is known to build both into one app.
+
 ## Products
 
 - `Process` (library)
@@ -40,22 +68,31 @@ Licence: AGPL 3.0 only, or the [commercial licence](https://rule.codes/licence),
 ### Process
 
 - `Process` (enum)
+- `Process.Child` (struct)
+- `Process.Child.Control` (class)
 - `Process.Error` (enum)
-- `Process.Exit` (enum)
 - `Process.Handle` (struct)
 - `Process.Output` (struct)
 - `Process.Output.Overflow` (struct)
-- `Process.Pressure` (struct)
-- `Process.Pressure.Share` (struct)
-- `Process.Reader` (class)
 - `Process.Spawn` (enum)
+- `Process.Spawn.Bytes` (struct)
 - `Process.Spawn.Configuration` (struct)
+- `Process.Spawn.Ending` (struct)
+- `Process.Spawn.Ending.Step` (struct)
 - `Process.Spawn.Executable` (enum)
+- `Process.Spawn.Finished` (struct)
 - `Process.Spawn.Group` (enum)
+- `Process.Spawn.Lookup` (enum)
 - `Process.Status` (enum)
 - `Process.Stream` (enum)
 - `Process.Stream.Descriptor` (struct)
 - `Process.Stream.Mode` (enum)
+
+### Process_Current
+
+- `Process.Exit` (enum)
+- `Process.Pressure` (struct)
+- `Process.Pressure.Share` (struct)
 - `Process.Usage` (struct)
 - `Process.Usage.Bytes` (struct)
 - `Process.Usage.Faults` (struct)
