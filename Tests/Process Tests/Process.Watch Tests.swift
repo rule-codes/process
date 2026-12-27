@@ -88,12 +88,17 @@
         @Test
         func `a process that can open nothing still tells its times`() async {
             await #expect(processExitsWith: .success) {
-                try #require(`Process.Spawn.Wiring Tests`.allow(descriptors: 0))
-                let usage = try #require(Process.Usage.current)
-                #expect(usage.resident == nil && usage.threads == nil && usage.descriptors == nil)
-                #expect(usage.peak != nil)
-                #expect(usage.total.storage == nil && usage.total.calls == nil)
-                #expect(Process.Pressure.current == nil)
+                var usage: Process.Usage?
+                var pressure: Process.Pressure? = .init(memory: nil, processor: nil, io: nil)
+                `Process.Spawn.Wiring Tests`.allowing(descriptors: 0) {
+                    usage = Process.Usage.current
+                    pressure = Process.Pressure.current
+                }
+                let held = try #require(usage)
+                #expect(held.resident == nil && held.threads == nil && held.descriptors == nil)
+                #expect(held.peak != nil)
+                #expect(held.total.storage == nil && held.total.calls == nil)
+                #expect(pressure == nil)
             }
         }
 
@@ -262,6 +267,24 @@
             await report.value
             #expect(lines.all.first?.hasPrefix("process: resident ") == true)
             #expect(lines.all.first?.hasSuffix("; nothing lost") == true)
+        }
+
+        struct Ending: Swift.Clock {
+            var now: ContinuousClock.Instant { ContinuousClock.now }
+
+            var minimumResolution: Swift.Duration { .zero }
+
+            func sleep(until deadline: ContinuousClock.Instant, tolerance: Swift.Duration?) async throws {
+                unsafe withUnsafeCurrentTask { unsafe $0?.cancel() }
+            }
+        }
+
+        @Test
+        func `the report ends once its task was cancelled, though the clock slept to its end`() async {
+            let lines = Lines()
+            let watch = Process.Watch(writing: lines.write)
+            await Task { await watch.report(every: .seconds(60), clock: Ending()) }.value
+            #expect(lines.all.count == 1)
         }
 
         @Test

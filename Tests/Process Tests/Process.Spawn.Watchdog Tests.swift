@@ -18,6 +18,14 @@
         }
 
         @Test
+        func `a watchdog that was not armed has nothing to wake or to end`() {
+            let watchdog = Process.Spawn.Watchdog()
+            watchdog.overflow()
+            let expired = Process.Spawn._disarmWatchdog(watchdog)
+            #expect(!expired)
+        }
+
+        @Test
         func `the milliseconds of a wait are rounded up and held within what poll takes`() {
             func milliseconds(_ duration: Swift.Duration) -> Swift.Int32 {
                 Process.Spawn._durationToPollMilliseconds(duration)

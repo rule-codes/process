@@ -1,0 +1,72 @@
+[
+  {
+    "place": "Sources/Process Current/Process.Watch.swift note precondition",
+    "digest": "83bc0133bce09dc1",
+    "claim": "safe",
+    "reason": "`lines.append(line)` on the line before leaves at least one line in the array, under the same lock.",
+    "writer": 9607
+  },
+  {
+    "place": "Sources/Process/Process.Spawn.Child.Ending.swift take arithmetic",
+    "digest": "52c032293c387d70-415ca1db29e30b6c",
+    "claim": "safe",
+    "reason": "`draining` starts at the number `supervise` in Process.Spawn.Child.swift hands to `init(draining:)`, a sum of three terms that are each 0 or 1, and `take` lowers it by one for an event. Going below Int.min would take 2^63 events, and each of the at most three tasks for a stream gives one.",
+    "writer": 9607
+  },
+  {
+    "place": "Sources/Process/Process.Spawn.Child.Ending.swift take arithmetic",
+    "digest": "9f9f902539f0bc44-415ca1db29e30b6c",
+    "claim": "safe",
+    "reason": "`draining` starts at the number `supervise` in Process.Spawn.Child.swift hands to `init(draining:)`, a sum of three terms that are each 0 or 1, and `take` lowers it by one for an event. Going below Int.min would take 2^63 events, and each of the at most three tasks for a stream gives one.",
+    "writer": 9607
+  },
+  {
+    "place": "Sources/Process/Swift.Clock where Duration == Swift.Duration.swift pause unseen",
+    "digest": "6a686d45d028c916-64c1f0906b609f69",
+    "claim": "safe",
+    "reason": "A clock's sleep fails where the deadline does not fit what the system counts. `step` is `Swift.min(left, .seconds(Swift.Int32.max))` with `left` never below zero, so every call asks for between 0 and about 68 years, which each clock of the standard library takes.",
+    "writer": 9607
+  },
+  {
+    "place": "Sources/Process/Swift.Clock where Duration == Swift.Duration.swift pause arithmetic",
+    "digest": "ffe4bbdb483b276b-64c1f0906b609f69",
+    "claim": "safe",
+    "reason": "`left` starts at `Swift.max(duration, .zero)` and `step` is the smaller of `left` and a positive constant, so the difference lies between zero and `left`.",
+    "writer": 9607
+  },
+  {
+    "place": "Sources/Process Current/Process.Usage.swift Process.Usage.resources unrun",
+    "digest": "4193f9cd0a33c3cd",
+    "claim": "unreachable",
+    "reason": "getrusage fails only for a scope it does not know or for memory it cannot write. `resources(of:)` has three callers, `current` and `children` here and `Total.current`, and they hand over `.process` or `.children`. The compiler asks for the catch because `get` can throw.",
+    "writer": 9607
+  },
+  {
+    "place": "Sources/Process/Process.Child.Control.swift Process.Child.Control.signal unrun",
+    "digest": "9c2df954c129434b",
+    "claim": "unreachable",
+    "reason": "The switch must name every case of the signal error. `Kernel.Signal.Send.to(_:group:)`, called above in `signal(group:)`, throws only `.send`: kill(2) does not wait, so nothing interrupts it.",
+    "writer": 9607
+  },
+  {
+    "place": "Sources/Process/Process.Handle.swift Process.Handle.wait unrun",
+    "digest": "0e7d0430b49f168d",
+    "claim": "unreachable",
+    "reason": "`wait()` asks for one process id without an option, so waitpid(2) gives no result without a child that ended: a stop or a continuation is told only to who asks for it. Such a status is an exit or a signal, and `Process.Status.init` reads both.",
+    "writer": 9607
+  },
+  {
+    "place": "Sources/Process/Process.Spawn.Feed.swift Process.Spawn.Feed.write unrun",
+    "digest": "5116cc971a71765c",
+    "claim": "unreachable",
+    "reason": "pthread_sigmask(3) fails only for an operation it does not know, and `write()` hands over the constant `.block`. The compiler asks for the catch because `change` can throw.",
+    "writer": 9607
+  },
+  {
+    "place": "Sources/Process/Process.Spawn.Wiring.swift Process.Spawn.Wiring.nullDevice unrun",
+    "digest": "b75e121725a48ae3",
+    "claim": "unreachable",
+    "reason": "A path is refused only when it is empty or holds a control character, a NUL included, and `nullDevice()` hands over the literal \"/dev/null\". The compiler asks for the catch because `init(validating:)` can throw.",
+    "writer": 9607
+  }
+]

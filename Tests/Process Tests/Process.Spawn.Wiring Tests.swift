@@ -6,9 +6,16 @@
 
     @Suite
     struct `Process.Spawn.Wiring Tests` {
-        static func allow(descriptors count: rlim_t) -> Swift.Bool {
-            var limit = rlimit(rlim_cur: count, rlim_max: count)
-            return unsafe setrlimit(__rlimit_resource_t(RLIMIT_NOFILE.rawValue), &limit) == 0
+        static func allowing<Failure: Swift.Error>(
+            descriptors count: rlim_t,
+            _ body: () throws(Failure) -> Swift.Void
+        ) throws(Failure) {
+            var before = rlimit()
+            #expect(unsafe getrlimit(__rlimit_resource_t(RLIMIT_NOFILE.rawValue), &before) == 0)
+            var limit = rlimit(rlim_cur: count, rlim_max: before.rlim_max)
+            #expect(unsafe setrlimit(__rlimit_resource_t(RLIMIT_NOFILE.rawValue), &limit) == 0)
+            defer { #expect(unsafe setrlimit(__rlimit_resource_t(RLIMIT_NOFILE.rawValue), &before) == 0) }
+            try body()
         }
 
         static func error(_ body: () throws(Process.Error) -> Swift.Void) -> Process.Error? {
@@ -52,8 +59,7 @@
                 let failure = Self.error { () throws(Process.Error) in
                     let wiring = try Process.Spawn.Wiring(configuration, collecting: false)
                     var actions = try Process.Spawn._makeActions()
-                    #expect(Self.allow(descriptors: 3))
-                    try wiring.wire(into: &actions)
+                    try Self.allowing(descriptors: 3) { () throws(Process.Error) in try wiring.wire(into: &actions) }
                 }
                 guard case .spawn = failure else {
                     Issue.record("expected a spawn failure, got \(Swift.String(describing: failure))")
