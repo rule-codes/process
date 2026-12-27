@@ -15,10 +15,10 @@
 
         @Test
         func `the line of a minute names each figure in MiB, and an unread one as unknown`() {
-            let memory = Process.Memory(anonymous: Cardinal(UInt(3 * 1_048_576)), huge: Cardinal(UInt(2 * 1_048_576)), committed: nil)
+            let memory = Process.Memory(anonymous: Cardinal(UInt(3 * 1_048_576)), huge: nil)
             #expect(
                 Process.Watch.memory(memory)
-                    == "anonymous 3 MiB, of it huge pages 2 MiB, allocator committed unknown MiB; "
+                    == "anonymous 3 MiB, of it huge pages unknown MiB; "
             )
             #expect(Process.Watch.memory(nil).isEmpty)
         }

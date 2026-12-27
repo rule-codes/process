@@ -110,13 +110,9 @@ let package = Package(
             path: "Sources/Process"
         ),
         .target(
-            name: "Process Current Shims"
-        ),
-        .target(
             name: "Process Current",
             dependencies: [
                 .target(name: "Process"),
-                .target(name: "Process Current Shims", condition: .when(platforms: [.linux])),
                 .product(
                     name: "POSIX Kernel Process",
                     package: "posix",

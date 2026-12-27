@@ -173,8 +173,7 @@ extension Process.Watch {
 
     static func memory(_ memory: Process.Memory? = .current) -> Swift.String {
         guard let memory else { return "" }
-        return "anonymous \(mebibytes(memory.anonymous)) MiB, of it huge pages \(mebibytes(memory.huge)) MiB, "
-            + "allocator committed \(mebibytes(memory.committed)) MiB; "
+        return "anonymous \(mebibytes(memory.anonymous)) MiB, of it huge pages \(mebibytes(memory.huge)) MiB; "
     }
 
     static func pressure(_ pressure: Process.Pressure? = .current) -> Swift.String {
