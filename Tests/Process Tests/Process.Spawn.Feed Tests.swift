@@ -5,6 +5,7 @@
     import Testing
 
     @testable import Process
+    import Process_Current
 
     @Suite
     struct `Process.Spawn.Feed Tests` {
@@ -46,6 +47,18 @@
         }
 
         #if os(Linux)
+            @Test(.timeLimit(.minutes(1)))
+            func `a thread the system has no room for is a capture failure`() async {
+                await #expect(processExitsWith: .success) {
+                    let feed = Process.Spawn.Feed([1], into: .invalid)
+                    let held = try #require(Process.Usage.current?.virtual)
+                    let room = rlim_t(Swift.UInt(held) + 4 * 1_048_576)
+                    var limit = rlimit(rlim_cur: room, rlim_max: room)
+                    try #require(unsafe setrlimit(__rlimit_resource_t(RLIMIT_AS.rawValue), &limit) == 0)
+                    #expect(throws: Process.Error.capture(.posix(EAGAIN))) { try feed.start().join() }
+                }
+            }
+
             @Test
             func `a write the system refuses is a capture failure with its code`() throws {
                 #expect(try Self.failure(writingTo: "/dev/full", O_WRONLY) == .capture(.posix(ENOSPC)))

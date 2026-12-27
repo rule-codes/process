@@ -37,6 +37,20 @@ extension `Process.Spawn Tests` {
         }
 
         @Test(.timeLimit(.minutes(1)))
+        func `A quote or a backslash that carries a combining mark is escaped like a plain one`() {
+            #expect(Process.Spawn._quoteWindowsCommandLineArgument("a\"\u{301}b") == "\"a\\\"\u{301}b\"")
+            #expect(Process.Spawn._quoteWindowsCommandLineArgument("a \\\u{301}\\") == "\"a \\\u{301}\\\\\"")
+        }
+
+        @Test(.timeLimit(.minutes(1)))
+        func `Each white space that parts a command line asks for quotes, and a carriage return only with its line feed`() {
+            for space in ["\t", "\n", "\u{0B}", " ", "\r\n"] {
+                #expect(Process.Spawn._quoteWindowsCommandLineArgument("a\(space)") == "\"a\(space)\"")
+            }
+            #expect(Process.Spawn._quoteWindowsCommandLineArgument("a\u{08}\u{0C}") == "a\u{08}\u{0C}")
+        }
+
+        @Test(.timeLimit(.minutes(1)))
         func `A trailing backslash run is doubled before the closing quote`() {
 
             #expect(Process.Spawn._quoteWindowsCommandLineArgument("a\\ b\\") == "\"a\\ b\\\\\"")

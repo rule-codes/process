@@ -76,7 +76,7 @@
         ) throws(Process.Error) -> ISO.`9945`.Kernel.Process.ID {
             let strings = [vector, environment ?? []].joined()
             var storage: [Path.Char] = []
-            storage.reserveCapacity(strings.reduce(0) { $0 + $1.count + 1 })
+            storage.reserveCapacity(strings.reduce(0) { $0 &+ $1.count &+ 1 })
             for string in strings {
                 storage.append(contentsOf: string)
                 storage.append(0)

@@ -79,15 +79,15 @@ extension Process.Watch {
 
     public func note(_ line: Swift.String) {
         recent.withLock { lines in
+            if lines.count >= Self.kept { lines = lines.suffix(Self.kept - 1) }
             lines.append(line)
-            if lines.count > Self.kept { lines.removeFirst(lines.count - Self.kept) }
         }
     }
 
     public func answering<Answer>(_ line: Swift.String, _ answer: () async -> Answer) async -> Answer {
         let at = ContinuousClock.now
         let number = open.withLock { open in
-            open.next += 1
+            open.next &+= 1
             open.asked[open.next] = (line, at)
             return open.next
         }
@@ -125,7 +125,7 @@ extension Process.Watch {
         while !Task.isCancelled {
             let added = note().map { "; \($0)" } ?? ""
             write("process: \(Self.usage()); \(Self.pressure())\(added)")
-            do { try await clock.sleep(for: interval) } catch { return }
+            do { try await clock.pause(for: interval) } catch { return }
         }
     }
 

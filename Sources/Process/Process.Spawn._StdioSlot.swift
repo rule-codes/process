@@ -328,39 +328,31 @@ extension Process.Spawn {
 
     @usableFromInline
     internal static func _quoteWindowsCommandLineArgument(_ argument: Swift.String) -> Swift.String {
-        let needsQuoting =
-            argument.isEmpty
-            || argument.contains(where: {
-                $0 == " " || $0 == "\t" || $0 == "\n" || $0 == "\u{0B}" || $0 == "\""
-            })
-        guard needsQuoting else {
+        let quote = UInt8(ascii: "\"")
+        let backslash = UInt8(ascii: "\\")
+        let space: ClosedRange<UInt8> = 0x09...0x0B
+        guard argument.isEmpty || argument.utf8.contains(where: { $0 == quote || $0 == 0x20 || space.contains($0) }) else {
             return argument
         }
 
-        var quoted: Swift.String = "\""
-        var backslashRun = 0
-        for character in argument {
-            if character == "\\" {
-                backslashRun += 1
+        var quoted = [quote]
+        var backslashes: [UInt8] = []
+        for unit in argument.utf8 {
+            if unit == backslash {
+                backslashes.append(unit)
                 continue
             }
-            if character == "\"" {
-
-                quoted += Swift.String(repeating: "\\", count: backslashRun * 2 + 1)
-                quoted += "\""
-                backslashRun = 0
-                continue
+            quoted += backslashes
+            if unit == quote {
+                quoted += backslashes
+                quoted.append(backslash)
             }
-            if backslashRun > 0 {
-
-                quoted += Swift.String(repeating: "\\", count: backslashRun)
-                backslashRun = 0
-            }
-            quoted.append(character)
+            backslashes = []
+            quoted.append(unit)
         }
-
-        quoted += Swift.String(repeating: "\\", count: backslashRun * 2)
-        quoted += "\""
-        return quoted
+        quoted += backslashes
+        quoted += backslashes
+        quoted.append(quote)
+        return Swift.String(decoding: quoted, as: UTF8.self)
     }
 }

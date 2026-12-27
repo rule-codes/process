@@ -64,8 +64,9 @@
                 let longest = Swift.Duration.seconds(Swift.Int32.max)
                 await Process.Spawn._pause(longest * 2 + .seconds(5), on: Stepped(steps: step))
                 await Process.Spawn._pause(.zero, on: Stepped(steps: step))
+                await Process.Spawn._pause(.zero - longest, on: Stepped(steps: step))
                 step.finish()
-                #expect(await steps.reduce(into: []) { $0.append($1) } == [longest, longest, .seconds(5)])
+                #expect(await steps.reduce(into: []) { $0.append($1) } == [longest, longest, .seconds(5), .zero, .zero])
             }
         #endif
     }

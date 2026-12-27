@@ -93,13 +93,8 @@
             _ duration: Swift.Duration,
             on clock: some Swift.Clock<Swift.Duration>
         ) async {
-            var left = duration
             do {
-                while left > .zero {
-                    let step = Swift.min(left, .seconds(Swift.Int32.max))
-                    try await clock.sleep(for: step)
-                    left -= step
-                }
+                try await clock.pause(for: duration)
             } catch {
 
             }
