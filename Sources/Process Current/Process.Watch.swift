@@ -133,7 +133,7 @@ extension Process.Watch {
     ) async {
         while !Task.isCancelled {
             let added = note().map { "; \($0)" } ?? ""
-            write("process: \(Self.usage()); \(Self.pressure())\(added)")
+            write("process: \(Self.usage()); \(Self.memory())\(Self.pressure())\(added)")
             do { try await clock.pause(for: interval) } catch { return }
         }
     }
@@ -169,6 +169,12 @@ extension Process.Watch {
 
     static func mebibytes(_ bytes: Cardinal?) -> Swift.String {
         bytes.map { "\(Swift.UInt($0) / 1_048_576)" } ?? "unknown"
+    }
+
+    static func memory(_ memory: Process.Memory? = .current) -> Swift.String {
+        guard let memory else { return "" }
+        return "anonymous \(mebibytes(memory.anonymous)) MiB, of it huge pages \(mebibytes(memory.huge)) MiB, "
+            + "allocator committed \(mebibytes(memory.committed)) MiB; "
     }
 
     static func pressure(_ pressure: Process.Pressure? = .current) -> Swift.String {
