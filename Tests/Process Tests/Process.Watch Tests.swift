@@ -213,12 +213,25 @@
                 warned.open()
             })
             Task(executorPreference: executor) { blocked.wait() }
-            watch.start(on: executor, every: .seconds(1), within: .seconds(120))
+            watch.start(on: executor, every: .seconds(1), within: .seconds(120), late: .milliseconds(50))
             #expect(warned.wait(timeout: .seconds(30)))
             watch.stop()
             blocked.open()
             executor.shutdown()
             #expect(lines.all.first?.hasPrefix("watch: the executor is ") == true)
+        }
+
+        @Test
+        func `a limit and an interval past what the system can count end nothing`() {
+            let executor = Thread.Executor()
+            let lines = Lines()
+            let watch = Process.Watch(writing: lines.write, ending: { lines.ended.open() })
+            let longest = Swift.Duration.seconds(Swift.Int64.max) * 4
+            watch.start(on: executor, every: longest, within: longest)
+            #expect(!lines.ended.wait(timeout: .milliseconds(100)))
+            watch.stop()
+            #expect(lines.all == [])
+            executor.shutdown()
         }
 
         @Test
@@ -228,7 +241,7 @@
             watch.start(on: executor, every: .seconds(60))
             let running = try #require(watch.watch.withLock { $0 })
             watch.stop()
-            watch.warn(executor, while: running)
+            watch.warn(executor, while: running, after: .zero)
             #expect(watch.early.withLock { $0 == nil })
             executor.shutdown()
         }

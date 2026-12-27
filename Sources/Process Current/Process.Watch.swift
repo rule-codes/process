@@ -48,11 +48,20 @@ extension Process.Watch {
         every interval: Swift.Duration = .seconds(5),
         within limit: Swift.Duration = Process.Watch.limit
     ) {
+        start(on: executor, every: interval, within: limit, late: Self.late)
+    }
+
+    func start(
+        on executor: some TaskExecutor,
+        every interval: Swift.Duration,
+        within limit: Swift.Duration,
+        late: Swift.Duration
+    ) {
         let watch = Thread.Watch(executor, every: interval, within: limit) { [self] waited in
             stalled(after: waited)
         }
         self.watch.withLock { $0 = watch }
-        warn(executor, while: watch)
+        warn(executor, while: watch, after: late)
     }
 
     public func stop() {
@@ -66,12 +75,12 @@ extension Process.Watch {
         }
     }
 
-    func warn(_ executor: some TaskExecutor, while running: Thread.Watch) {
+    func warn(_ executor: some TaskExecutor, while running: Thread.Watch, after late: Swift.Duration) {
         watch.withLock { watch in
             guard watch === running else { return }
-            let next = Thread.Watch(executor, every: .seconds(1), within: Self.late) { [self] waited in
+            let next = Thread.Watch(executor, every: .seconds(1), within: late) { [self] waited in
                 write("watch: the executor is \(waited) late; \(Self.usage()); \(Self.pressure())")
-                warn(executor, while: running)
+                warn(executor, while: running, after: late)
             }
             early.withLock { $0 = next }
         }
@@ -79,8 +88,8 @@ extension Process.Watch {
 
     public func note(_ line: Swift.String) {
         recent.withLock { lines in
-            if lines.count >= Self.kept { lines = lines.suffix(Self.kept - 1) }
             lines.append(line)
+            if lines.count > Self.kept { lines.removeFirst() }
         }
     }
 
