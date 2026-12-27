@@ -32,7 +32,7 @@
                 let events = running.events
                 let id = running.id
             #endif
-            let (stops, stop) = AsyncStream.makeStream(of: Swift.Void.self)
+            let (stops, stop) = _ending()
             let supervision = Task {
                 #if !os(Windows)
                     await _supervise(
@@ -89,6 +89,17 @@
             }
         }
 
+        internal static func _ending() -> (
+            stream: AsyncStream<Swift.Void>, continuation: AsyncStream<Swift.Void>.Continuation
+        ) {
+            AsyncStream.makeStream(of: Swift.Void.self)
+        }
+
+        internal static func _end(of stream: AsyncStream<Swift.Void>) async {
+            var iterator = stream.makeAsyncIterator()
+            _ = await iterator.next()
+        }
+
         internal static func _pause(
             _ duration: Swift.Duration,
             on clock: some Swift.Clock<Swift.Duration>
@@ -113,12 +124,7 @@
                 let events = try _events()
 
                 var wiring = try Wiring(configuration, collecting: true, interactive: true)
-                var actions = try _makeActions()
-                try wiring.wire(into: &actions)
-                try _addChdir(&actions, cwd: configuration.directory)
-
-                let child = Child(id: try _spawnWithActions(configuration, actions: &actions), configuration)
-                wiring.release()
+                let child = try _launch(configuration, &wiring)
 
                 do throws(Process.Error) {
                     var input: Kernel.Descriptor.Writer?
@@ -180,11 +186,7 @@
             ) async -> Swift.Bool {
                 let expired = await withTaskGroup(of: Process.Child.Cause.self) { group in
                     group.addTask {
-                        await _exit(id, on: events)
-                        return .exited
-                    }
-                    group.addTask {
-                        for await _ in stops {}
+                        await _end(of: stops)
                         return .stopped
                     }
                     if let timeout {
@@ -193,20 +195,9 @@
                             return .limit
                         }
                     }
-                    var exited = false
-                    var expired = false
-                    waiting: while let cause = await group.next() {
-                        switch cause {
-                        case .exited: exited = true
-                        case .stopped: break waiting
-
-                        case .limit:
-                            expired = !exited
-                            break waiting
-                        }
-                    }
+                    let first = await group.next()
                     group.cancelAll()
-                    return expired
+                    return first == .limit && !_exited(id)
                 }
 
                 for step in ending.steps {
@@ -311,7 +302,7 @@
                         return .exited
                     }
                     group.addTask {
-                        for await _ in stops {}
+                        await _end(of: stops)
                         return .stopped
                     }
                     if let timeout {

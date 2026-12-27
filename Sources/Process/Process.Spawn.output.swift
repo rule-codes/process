@@ -13,25 +13,15 @@
             let events = try _events()
 
             var wiring = try Wiring(configuration, collecting: true)
-            var actions = try _makeActions()
-            try wiring.wire(into: &actions)
-            try _addChdir(&actions, cwd: configuration.directory)
-
-            let child = Child(id: try _spawnWithActions(configuration, actions: &actions), configuration)
-            wiring.release()
+            let child = try _launch(configuration, &wiring)
 
             var fed: (feed: Feed, done: AsyncStream<Swift.Void>)?
             let captured: (stdout: Kernel.Event.Registration?, stderr: Kernel.Event.Registration?)
             do throws(Process.Error) {
                 if let bytes = wiring.bytes {
                     let feed = Feed(bytes, into: wiring.takeFeed())
-                    let (done, ended) = AsyncStream.makeStream(of: Swift.Void.self)
-                    let thread = try feed.start { ended.finish() }
-                    do throws(ISO.`9945`.Kernel.Thread.Error) {
-                        try thread.detach()
-                    } catch {
-
-                    }
+                    let (done, ended) = _ending()
+                    _detach(try feed.start { ended.finish() })
                     fed = (feed, done)
                 }
                 captured = (
@@ -61,7 +51,7 @@
             }
         }
 
-        private static func _reading(
+        internal static func _reading(
             _ read: consuming ISO.`9945`.Kernel.Descriptor,
             on events: Kernel.Event.Actor
         ) async throws(Process.Error) -> Kernel.Event.Registration? {

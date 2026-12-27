@@ -22,22 +22,11 @@ extension Process.Spawn {
         #if !os(Windows)
 
             var wiring = try Wiring(configuration, collecting: false)
-            var actions = try _makeActions()
-            try wiring.wire(into: &actions)
-            try _addChdir(&actions, cwd: configuration.directory)
-            let pid = try _spawnWithActions(configuration, actions: &actions)
-            wiring.release()
-
-            let child = Child(id: pid, configuration)
+            let child = try _launch(configuration, &wiring)
             if let bytes = wiring.bytes {
                 let feed = Feed(bytes, into: wiring.takeFeed())
                 do throws(Process.Error) {
-                    let thread = try feed.start()
-                    do throws(ISO.`9945`.Kernel.Thread.Error) {
-                        try thread.detach()
-                    } catch {
-
-                    }
+                    _detach(try feed.start())
                 } catch {
                     _abandon(child, Watchdog())
                     throw error
@@ -63,18 +52,6 @@ extension Process.Spawn {
         #if os(Windows)
             guard !configuration.windows.suspended else { throw .platformUnsupported }
         #endif
-
-        if configuration.stdin == .inherit
-            && configuration.stdout == .inherit
-            && configuration.stderr == .inherit
-            && configuration.directory == nil
-            && configuration.timeout == nil
-            && configuration.limit == nil
-        {
-            let handle = try spawn(configuration)
-            let status = try handle.wait()
-            return Process.Output(status: status)
-        }
 
         return try _runWithCapture(configuration)
     }
@@ -197,54 +174,25 @@ extension Process.Spawn.Executable {
             _ configuration: Configuration
         ) throws(Process.Error) -> Process.Output {
             var wiring = try Wiring(configuration, collecting: true)
-            var actions = try _makeActions()
-            try wiring.wire(into: &actions)
-            try _addChdir(&actions, cwd: configuration.directory)
-
-            let pid = try _spawnWithActions(configuration, actions: &actions)
-            wiring.release()
-
-            let child = Child(id: pid, configuration)
-            var feed: Feed?
+            let child = try _launch(configuration, &wiring)
             var writer: ISO.`9945`.Kernel.Thread.Handle?
-            let watchdog: Watchdog
-            do throws(Process.Error) {
-                if let bytes = wiring.bytes {
-                    let started = Feed(bytes, into: wiring.takeFeed())
-                    writer = try started.start()
-                    feed = started
-                }
-            } catch {
-                _abandon(child, Watchdog())
-                throw error
-            }
-            do throws(Process.Error) {
-                watchdog = try _armWatchdog(child, timeout: configuration.timeout, limited: configuration.limit != nil)
-            } catch {
-                _join(writer.take())
-                throw error
-            }
-
+            defer { _join(writer.take()) }
+            var watchdog = Watchdog()
             let captured = wiring.stdout.isValid
             let complained = wiring.stderr.isValid
             let drained: Drained
             do throws(Process.Error) {
+                if let bytes = wiring.bytes {
+                    writer = try Feed(bytes, into: wiring.takeFeed()).start()
+                }
+                try _arm(&watchdog, for: child, timeout: configuration.timeout, limited: configuration.limit != nil)
                 drained = try _drain(&wiring, limit: configuration.limit.map { Swift.Int(clamping: $0) }, child: child, watchdog)
             } catch {
                 _abandon(child, watchdog)
-                _join(writer.take())
                 throw error
             }
 
-            let settled: (status: Process.Status, expired: Swift.Bool)
-            do throws(Process.Error) {
-                settled = try _settle(child, watchdog)
-            } catch {
-                _join(writer.take())
-                throw error
-            }
-            _join(writer.take())
-            if let failure = feed?.failure { throw failure }
+            let settled = try _settle(child, watchdog)
             return Process.Output(
                 status: settled.status,
                 stdout: captured ? drained.stdout : nil,
@@ -261,18 +209,17 @@ extension Process.Spawn.Executable {
 
             }
         }
+
+        internal static func _detach(_ thread: consuming ISO.`9945`.Kernel.Thread.Handle) {
+            do throws(ISO.`9945`.Kernel.Thread.Error) {
+                try thread.detach()
+            } catch {
+
+            }
+        }
     }
 
     extension Process.Spawn {
-        internal static func _makeActions() throws(Process.Error)
-            -> ISO.`9945`.Kernel.Process.Spawn.Actions
-        {
-            do throws(ISO.`9945`.Kernel.Process.Error) {
-                return try ISO.`9945`.Kernel.Process.Spawn.Actions()
-            } catch {
-                throw .spawn(error)
-            }
-        }
         internal static func _makePipe() throws(Process.Error) -> ISO.`9945`.Kernel.Pipe.Descriptors {
             do throws(ISO.`9945`.Kernel.Pipe.Error) {
                 return try Kernel.Pipe.pipe()
@@ -280,27 +227,12 @@ extension Process.Spawn.Executable {
                 throw .capture(error.code)
             }
         }
-        internal static func _addChdir(
-            _ actions: inout ISO.`9945`.Kernel.Process.Spawn.Actions,
-            cwd: Path::Path?
-        ) throws(Process.Error) {
-            guard let cwd else { return }
-            do throws(ISO.`9945`.Kernel.Process.Error) {
-                try unsafe actions.add(chdir: cwd.view.pointer)
-            } catch {
-                throw .spawn(error)
-            }
-        }
-        internal static func _spawnWithActions(
+        internal static func _launch(
             _ configuration: Configuration,
-            actions: inout ISO.`9945`.Kernel.Process.Spawn.Actions
-        ) throws(Process.Error) -> ISO.`9945`.Kernel.Process.ID {
-            let isolated: Bool
-            do throws(ISO.`9945`.Kernel.Process.Error) {
-                isolated = try actions.isolate()
-            } catch {
-                throw .spawn(error)
-            }
+            _ wiring: inout Wiring
+        ) throws(Process.Error) -> Child {
+            var isolation = ISO.`9945`.Kernel.Process.Spawn.Isolation.inherited
+            let actions = try _actions(wiring, in: configuration.directory, isolation: &isolation)
 
             let environment = _environment(configuration)
             let vector = try _spawnVector(configuration, environment: environment)
@@ -309,7 +241,7 @@ extension Process.Spawn.Executable {
                 throw .invalidPath(index: _spawnVectorIndex(index))
             }
 
-            return try unsafe _withPointers(to: vector, entries) {
+            let id = try unsafe _withPointers(to: vector, entries) {
                 (
                     path: UnsafePointer<Path.Char>,
                     argv: UnsafePointer<UnsafePointer<Path.Char>?>,
@@ -321,8 +253,26 @@ extension Process.Spawn.Executable {
                     argv: argv,
                     envp: envp,
                     actions: actions,
-                    isolation: isolated ? .isolated : .inherited
+                    isolation: isolation
                 )
+            }
+            wiring.release()
+            return Child(id: id, configuration)
+        }
+
+        private static func _actions(
+            _ wiring: borrowing Wiring,
+            in directory: Path::Path?,
+            isolation: inout ISO.`9945`.Kernel.Process.Spawn.Isolation
+        ) throws(Process.Error) -> ISO.`9945`.Kernel.Process.Spawn.Actions {
+            do throws(ISO.`9945`.Kernel.Process.Error) {
+                var actions = try ISO.`9945`.Kernel.Process.Spawn.Actions()
+                try wiring.wire(into: &actions)
+                if let directory { try unsafe actions.add(chdir: directory.view.pointer) }
+                if try actions.isolate() { isolation = .isolated }
+                return actions
+            } catch {
+                throw .spawn(error)
             }
         }
 
@@ -391,6 +341,7 @@ extension Process.Spawn.Executable {
             _ watchdog: borrowing Watchdog
         ) throws(Process.Error) -> Drained {
             var drained = Drained()
+            guard wiring.stdout.isValid || wiring.stderr.isValid else { return drained }
             var chunk = [UInt8](repeating: 0, count: 65_536)
 
             var stdoutDone = !wiring.stdout.isValid
@@ -402,50 +353,49 @@ extension Process.Spawn.Executable {
             ]
 
             while !(stdoutDone && stderrDone) {
-                let ended = !drained.overflowed.isEmpty && _exited(child)
+                let ended = !drained.overflowed.isEmpty && _exited(child.id)
                 if ended {
                     if drained.overflowed.contains(.stdout) { stdoutDone = true }
                     if drained.overflowed.contains(.stderr) { stderrDone = true }
-                    if stdoutDone && stderrDone { break }
                 }
 
-                if stdoutDone { entries[0].descriptor = -1 }
-                if stderrDone { entries[1].descriptor = -1 }
+                for index in entries.indices where index == 0 ? stdoutDone : stderrDone { entries[index].descriptor = -1 }
 
                 do throws(Error::Error) {
                     _ = try Kernel.Poll.poll(&entries, timeout: drained.overflowed.isEmpty ? -1 : 10)
                 } catch {
-                    if error.code.isInterrupted { continue }
                     throw .capture(error.code)
                 }
 
+                let printed = entries.first?.returned.isEmpty == false
+                let complained = entries.last?.returned.isEmpty == false
                 if ended {
-                    if entries[0].returned.isEmpty { stdoutDone = true }
-                    if entries[1].returned.isEmpty { stderrDone = true }
+                    if !printed { stdoutDone = true }
+                    if !complained { stderrDone = true }
                 }
 
-                let before = drained.overflowed
-                if !stdoutDone, !entries[0].returned.isEmpty {
+                if !stdoutDone, printed {
                     stdoutDone = try _take(
                         wiring.stdout,
                         through: &chunk,
                         into: &drained.stdout,
                         limit: limit,
                         overflowed: &drained.overflowed,
-                        as: .stdout
+                        as: .stdout,
+                        watchdog
                     )
                 }
-                if !stderrDone, !entries[1].returned.isEmpty {
+                if !stderrDone, complained {
                     stderrDone = try _take(
                         wiring.stderr,
                         through: &chunk,
                         into: &drained.stderr,
                         limit: limit,
                         overflowed: &drained.overflowed,
-                        as: .stderr
+                        as: .stderr,
+                        watchdog
                     )
                 }
-                if before.isEmpty, !drained.overflowed.isEmpty { watchdog.overflow() }
             }
 
             wiring.stdout = .invalid
@@ -459,7 +409,8 @@ extension Process.Spawn.Executable {
             into buffer: inout [UInt8],
             limit: Swift.Int?,
             overflowed: inout Process.Output.Overflow,
-            as stream: Process.Output.Overflow
+            as stream: Process.Output.Overflow,
+            _ watchdog: borrowing Watchdog
         ) throws(Process.Error) -> Swift.Bool {
             let count: Swift.Int
             do throws(ISO.`9945`.Kernel.IO.Read.Error) {
@@ -478,53 +429,47 @@ extension Process.Spawn.Executable {
                 buffer.append(contentsOf: chunk.prefix(count))
                 return false
             }
-            let room = Swift.max(limit - buffer.count, 0)
+            let room = Swift.max(limit &- buffer.count, 0)
             buffer.append(contentsOf: chunk.prefix(Swift.min(count, room)))
-            if count > room { overflowed.insert(stream) }
+            if count > room, overflowed.insert(stream).inserted { watchdog.overflow() }
             return false
         }
     }
 
     extension Process.Spawn {
-        internal static func _armWatchdog(
-            _ child: Child,
+        internal static func _arm(
+            _ watchdog: inout Watchdog,
+            for child: Child,
             timeout: Swift.Duration?,
-            limited: Swift.Bool = false
-        ) throws(Process.Error) -> Watchdog {
-            var watchdog = Watchdog()
-            guard timeout != nil || limited else { return watchdog }
+            limited: Swift.Bool
+        ) throws(Process.Error) {
+            guard timeout != nil || limited else { return }
 
-            do throws(Process.Error) {
-                let pipe = try _makePipe()
-                let overflow = try _makePipe()
-                let shutdown = ISO.`9945`.Kernel.Poll.Entry(pipe.read, requested: [.input])
-                let overflowed = ISO.`9945`.Kernel.Poll.Entry(overflow.read, requested: [.input])
-                let limit = Watchdog.Limit()
-                watchdog.limit = limit
-                do throws(ISO.`9945`.Kernel.Thread.Error) {
-                    watchdog.thread = try Kernel.Thread.create {
-                        _watchdogBody(
-                            shutdown: shutdown,
-                            overflowed: overflowed,
-                            child: child,
-                            timeout: timeout,
-                            limit: limit
-                        )
-                    }
-                } catch {
-                    switch error {
-                    case .create(let code), .attributes(let code), .stack(let code), .scheduling(let code),
-                        .join(let code), .detach(let code), .keyCreate(let code), .keySet(let code):
-                        throw .capture(code)
-                    }
+            let pipe = try _makePipe()
+            let overflow = try _makePipe()
+            let shutdown = ISO.`9945`.Kernel.Poll.Entry(pipe.read, requested: [.input])
+            let overflowed = ISO.`9945`.Kernel.Poll.Entry(overflow.read, requested: [.input])
+            let limit = Watchdog.Limit()
+            do throws(ISO.`9945`.Kernel.Thread.Error) {
+                watchdog.thread = try Kernel.Thread.create {
+                    _watchdogBody(
+                        shutdown: shutdown,
+                        overflowed: overflowed,
+                        child: child,
+                        timeout: timeout,
+                        limit: limit
+                    )
                 }
-                watchdog.shutdown = consume pipe
-                watchdog.excess = consume overflow
             } catch {
-                _abandon(child, watchdog)
-                throw error
+                switch error {
+                case .create(let code), .attributes(let code), .stack(let code), .scheduling(let code),
+                    .join(let code), .detach(let code), .keyCreate(let code), .keySet(let code):
+                    throw .capture(code)
+                }
             }
-            return watchdog
+            watchdog.limit = limit
+            watchdog.shutdown = consume pipe
+            watchdog.excess = consume overflow
         }
         internal static func _settle(
             _ child: Child,
@@ -548,23 +493,19 @@ extension Process.Spawn.Executable {
             }
         }
         internal static func _disarmWatchdog(_ watchdog: consuming Watchdog) -> Swift.Bool {
-            let limit = watchdog.limit
+            let limitOpt = watchdog.limit
             let threadOpt: ISO.`9945`.Kernel.Thread.Handle? = consume watchdog.thread
             let shutdownOpt: ISO.`9945`.Kernel.Pipe.Descriptors? = consume watchdog.shutdown
 
-            guard let thread = consume threadOpt, let shutdown = consume shutdownOpt else {
+            guard let limit = limitOpt, let thread = consume threadOpt, let shutdown = consume shutdownOpt else {
                 return false
             }
 
             _writeWakeByte(shutdown.write)
 
-            do throws(ISO.`9945`.Kernel.Thread.Error) {
-                try thread.join()
-            } catch {
-
-            }
+            _join(thread)
             _ = consume shutdown
-            return limit?.expired.load(ordering: .acquiring) ?? false
+            return limit.expired.load(ordering: .acquiring)
         }
         internal static func _watchdogBody(
             shutdown: ISO.`9945`.Kernel.Poll.Entry,
@@ -576,9 +517,9 @@ extension Process.Spawn.Executable {
             var entries = [shutdown, overflowed]
             guard let elapsed = _elapsed(timeout ?? .seconds(Swift.Int32.max), before: &entries) else { return }
             if !elapsed {
-                guard entries[0].returned.isEmpty, !entries[1].returned.isEmpty else { return }
+                guard entries.first?.returned.isEmpty == true, entries.last?.returned.isEmpty == false else { return }
             }
-            guard !_exited(child) else { return child.signal(.kill) }
+            guard !_exited(child.id) else { return child.signal(.kill) }
 
             if elapsed { limit.expired.store(true, ordering: .releasing) }
             entries = [shutdown]
@@ -595,9 +536,9 @@ extension Process.Spawn.Executable {
             }
             child.signal(.kill)
         }
-        internal static func _exited(_ child: Child) -> Swift.Bool {
+        internal static func _exited(_ id: ISO.`9945`.Kernel.Process.ID) -> Swift.Bool {
             do throws(ISO.`9945`.Kernel.Process.Error) {
-                return try Kernel.Process.Wait.exit(of: child.id, options: .no.hang)
+                return try Kernel.Process.Wait.exit(of: id, options: .no.hang)
             } catch {
                 return false
             }
@@ -607,15 +548,16 @@ extension Process.Spawn.Executable {
             before entries: inout [ISO.`9945`.Kernel.Poll.Entry]
         ) -> Swift.Bool? {
             let start = ContinuousClock.now
-            while true {
-                do throws(Error::Error) {
-                    let waited = ContinuousClock.now - start
+            var waited = Swift.Duration.zero
+            do throws(Error::Error) {
+                repeat {
                     let remaining = _durationToPollMilliseconds(Swift.max(duration, .zero) - waited)
                     guard try Kernel.Poll.poll(&entries, timeout: remaining) == .zero else { return false }
-                    if ContinuousClock.now - start >= duration { return true }
-                } catch {
-                    if !error.code.isInterrupted { return nil }
-                }
+                    waited = ContinuousClock.now - start
+                } while waited < duration
+                return true
+            } catch {
+                return nil
             }
         }
         internal static func _writeWakeByte(_ descriptor: borrowing ISO.`9945`.Kernel.Descriptor) {

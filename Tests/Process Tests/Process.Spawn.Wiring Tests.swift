@@ -57,9 +57,10 @@
             await #expect(processExitsWith: .success) {
                 let configuration = Process.Spawn.Configuration(executable: "/bin/true", stdout: .null)
                 let failure = Self.error { () throws(Process.Error) in
-                    let wiring = try Process.Spawn.Wiring(configuration, collecting: false)
-                    var actions = try Process.Spawn._makeActions()
-                    try Self.allowing(descriptors: 3) { () throws(Process.Error) in try wiring.wire(into: &actions) }
+                    var wiring = try Process.Spawn.Wiring(configuration, collecting: false)
+                    try Self.allowing(descriptors: 3) { () throws(Process.Error) in
+                        _ = try Process.Spawn._launch(configuration, &wiring)
+                    }
                 }
                 guard case .spawn = failure else {
                     Issue.record("expected a spawn failure, got \(Swift.String(describing: failure))")

@@ -56,8 +56,8 @@
         }
 
         struct Announced: Swift.Clock {
-            let clock = Clock.Test()
             let sleeps: AsyncStream<Swift.Void>.Continuation
+            var clock = Clock.Test()
 
             var now: Clock.Test.Instant { clock.now }
 
@@ -151,6 +151,21 @@
             let finished = try await scope.value
             #expect(finished.status == .exited(code: 8))
             #expect(finished.expired)
+        }
+
+        @Test
+        func `a time limit that passes after the child's end is no expiry`() async throws {
+            let clock = Clock.Test()
+            let (sleeps, sleeping) = AsyncStream.makeStream(of: Swift.Void.self)
+            let announced = Announced(sleeps: sleeping, clock: clock)
+            let finished = try await Process.Spawn.running(Self.shell("exit 4", timeout: .seconds(600)), clock: announced) { child throws in
+                var sleeper = sleeps.makeAsyncIterator()
+                _ = await sleeper.next()
+                try await child.exited()
+                await clock.advance(by: .seconds(600))
+            }
+            #expect(finished.status == .exited(code: 4))
+            #expect(!finished.expired)
         }
 
         @Test

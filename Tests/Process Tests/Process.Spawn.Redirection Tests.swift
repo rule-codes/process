@@ -173,6 +173,51 @@
         }
 
         @Test(.timeLimit(.minutes(1)))
+        func `a child that writes on while it ends is read to its end, past the limit`() async throws {
+            let script = "trap 'head -c 300000 /dev/zero; exit 3' TERM; head -c 2000 /dev/zero; while :; do sleep 0.05; done"
+            for output in try await Self.both(Self.shell(script, limit: 1000)) {
+                #expect(output.status == .exited(code: 3))
+                #expect(output.overflowed == .stdout)
+                #expect(output.stdout?.count == 1000)
+            }
+            for output in try await Self.both(Self.shell("exec >&2; \(script)", limit: 1000)) {
+                #expect(output.status == .exited(code: 3))
+                #expect(output.overflowed == .stderr)
+            }
+        }
+
+        @Test(.timeLimit(.minutes(1)))
+        func `a child that passes the limit once and then is quiet is ended`() throws {
+            let started = ContinuousClock.now
+            let output = try Process.Spawn.run(Self.shell("head -c 2000 /dev/zero; exec sleep 30", limit: 1000))
+            #expect(output.status == .signaled(signal: 15))
+            #expect(ContinuousClock.now - started < .seconds(25))
+        }
+
+        @Test(.timeLimit(.minutes(1)))
+        func `a limit needs no captured stream, and one that is not met holds nothing back`() async throws {
+            for output in try await Self.both(Self.shell("true", stdout: .inherit, stderr: .inherit, limit: 1)) {
+                #expect(output.succeeded)
+            }
+            for output in try await Self.both(Self.shell("head -c 500000 /dev/zero; head -c 300000 /dev/zero >&2", limit: 1_000_000)) {
+                #expect(output.succeeded)
+                #expect(output.stdout?.count == 500_000)
+                #expect(output.stderr?.count == 300_000)
+            }
+        }
+
+        @Test(.timeLimit(.minutes(1)))
+        func `a run past its limit does not wait for a grandchild that holds the pipes`() throws {
+            let started = ContinuousClock.now
+            for script in ["exec yes >&2", "exec yes", "yes >&2 & exec yes"] {
+                let output = try Process.Spawn.run(Self.shell("sleep 30 & \(script)", limit: 1000))
+                #expect(!output.overflowed.isEmpty)
+                #expect(!output.succeeded)
+            }
+            #expect(ContinuousClock.now - started < .seconds(25))
+        }
+
+        @Test(.timeLimit(.minutes(1)))
         func `a stream that holds exactly the limit has not passed it`() async throws {
             for output in try await Self.both(Self.shell("head -c 1000 /dev/zero", limit: 1000)) {
                 #expect(output.overflowed.isEmpty)

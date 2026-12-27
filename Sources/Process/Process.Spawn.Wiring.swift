@@ -101,14 +101,10 @@ extension Process.Spawn {
 
         internal func wire(
             into actions: inout ISO.`9945`.Kernel.Process.Spawn.Actions
-        ) throws(Process.Error) {
-            do throws(ISO.`9945`.Kernel.Process.Error) {
-                if input.isValid { try actions.add(dup2: input, to: .stdin) }
-                if output.isValid { try actions.add(dup2: output, to: .stdout) }
-                if diagnostics.isValid { try actions.add(dup2: diagnostics, to: .stderr) }
-            } catch {
-                throw .spawn(error)
-            }
+        ) throws(ISO.`9945`.Kernel.Process.Error) {
+            if input.isValid { try actions.add(dup2: input, to: .stdin) }
+            if output.isValid { try actions.add(dup2: output, to: .stdout) }
+            if diagnostics.isValid { try actions.add(dup2: diagnostics, to: .stderr) }
         }
 
         internal mutating func takeFeed() -> ISO.`9945`.Kernel.Descriptor {

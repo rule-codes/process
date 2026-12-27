@@ -63,7 +63,7 @@
             on events: Kernel.Event.Actor,
             clock: some Swift.Clock<Swift.Duration>
         ) async throws(Process.Error) -> Process.Output {
-            let (cancellation, signal) = AsyncStream.makeStream(of: Void.self)
+            let (cancellation, signal) = Process.Spawn._ending()
             let supervision = Task {
                 await supervise(
                     stdout: stdout,
@@ -105,7 +105,7 @@
             await withTaskGroup(of: Event.self) { group in
                 group.addTask { await exit(on: events) }
                 group.addTask {
-                    for await _ in cancellation {}
+                    await Process.Spawn._end(of: cancellation)
                     return .cancelled
                 }
                 if let timeout { group.addTask { await Self.pause(timeout, on: clock, then: .limit) } }
@@ -113,7 +113,7 @@
                 if let stderr { group.addTask { .drained(.stderr, await Self.drain(stderr, limit: limit)) } }
                 if let fed {
                     group.addTask {
-                        for await _ in fed.done {}
+                        await Process.Spawn._end(of: fed.done)
                         return .fed(fed.feed.failure)
                     }
                 }
@@ -183,11 +183,11 @@
                     return .success(Drain(bytes: buffer))
                 }
                 guard count > 0 else { return .success(Drain(bytes: buffer)) }
-                guard let limit, count > limit - buffer.count else {
+                guard let limit, count > limit &- buffer.count else {
                     buffer.append(contentsOf: chunk.prefix(count))
                     continue
                 }
-                buffer.append(contentsOf: chunk.prefix(Swift.max(limit - buffer.count, 0)))
+                buffer.append(contentsOf: chunk.prefix(Swift.max(limit &- buffer.count, 0)))
                 return .success(Drain(bytes: buffer, overflowed: true))
             }
         }
@@ -247,7 +247,7 @@
             limit: Swift.Int?,
             clock: some Swift.Clock<Swift.Duration>
         ) async throws(Process.Error) -> Process.Output {
-            let (cancellation, signal) = AsyncStream.makeStream(of: Void.self)
+            let (cancellation, signal) = Process.Spawn._ending()
             let supervision = Task {
                 await supervise(
                     stdout: stdout,
@@ -289,7 +289,7 @@
             await withTaskGroup(of: Event.self) { group in
                 group.addTask { await exit() }
                 group.addTask {
-                    for await _ in cancellation {}
+                    await Process.Spawn._end(of: cancellation)
                     return .cancelled
                 }
                 if let timeout { group.addTask { await Self.pause(timeout, on: clock, then: .limit) } }
