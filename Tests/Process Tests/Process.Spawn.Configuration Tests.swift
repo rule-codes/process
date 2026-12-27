@@ -43,6 +43,30 @@
     @Suite
     struct `Process.Spawn.Configuration Tests` {
 
+        @Test
+        func `a name that the child's own PATH does not hold is not found`() {
+            for environment in [["PATH": "/absent"], ["A": "b"]] {
+                var configuration = Process.Spawn.Configuration(executable: "sh", environment: environment)
+                configuration.lookup = .child
+                #expect(throws: Process.Error.executableNotFound("sh")) { try Process.Spawn.run(configuration) }
+            }
+        }
+
+        @Test
+        func `a NUL is named by the argument that holds it, counted from the program`() {
+            for (arguments, index) in [(["a\0", "b"], 1), (["a", "b\0"], 2)] {
+                #expect(throws: Process.Error.invalidPath(index: index)) {
+                    try Process.Spawn.run(.init(executable: "/bin/echo", arguments: arguments))
+                }
+            }
+        }
+
+        @Test
+        func `an ending without grace has no step, and one with grace asks once`() {
+            #expect(Process.Spawn.Ending.terminating(within: .zero).steps.isEmpty)
+            #expect(Process.Spawn.Ending.terminating(within: .seconds(2)).steps == [.init(.terminate, wait: .seconds(2))])
+        }
+
         @Test(.enabled(if: geteuid() == 0))
         func `the child is the stated user`() throws {
             var configuration = Child.shell("id -u")

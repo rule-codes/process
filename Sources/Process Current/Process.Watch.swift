@@ -94,8 +94,9 @@ extension Process.Watch {
         defer { _ = open.withLock { $0.asked.removeValue(forKey: number) } }
         let before = Process.Usage.current
         let answered = await answer()
-        guard let before, let after = Process.Usage.current else { return answered }
-        guard Self.grew(from: before, to: after) || Self.raised(from: before, to: after) else { return answered }
+        guard let before, let after = Process.Usage.current,
+            Self.grew(from: before, to: after) || Self.raised(from: before, to: after)
+        else { return answered }
         write("memory: \(Self.change(from: before, to: after)), while answering \(line)")
         return answered
     }
@@ -108,9 +109,8 @@ extension Process.Watch {
         let at = ContinuousClock.now
         let before = Process.Usage.current
         let result = await body()
-        guard let before, let after = Process.Usage.current else { return result }
         let took = ContinuousClock.now - at
-        guard
+        guard let before, let after = Process.Usage.current,
             Self.grew(from: before, to: after) || Self.raised(from: before, to: after) || took >= Self.late
         else { return result }
         write("memory: \(step) took \(took); \(Self.change(from: before, to: after)); \(Self.pressure())")
@@ -160,8 +160,8 @@ extension Process.Watch {
         bytes.map { "\(Swift.UInt($0) / 1_048_576)" } ?? "unknown"
     }
 
-    static func pressure() -> Swift.String {
-        guard let pressure = Process.Pressure.current else { return "pressure is not known on this platform" }
+    static func pressure(_ pressure: Process.Pressure? = .current) -> Swift.String {
+        guard let pressure else { return "pressure is not known on this platform" }
         func share(_ name: Swift.String, _ share: Process.Pressure.Share?) -> Swift.String {
             guard let share else { return "\(name) pressure unknown" }
             return "\(name) pressure \(share.some)% some, \(share.full.map { "\($0)%" } ?? "no") full"
@@ -169,8 +169,8 @@ extension Process.Watch {
         return [share("memory", pressure.memory), share("cpu", pressure.processor), share("io", pressure.io)].joined(separator: ", ")
     }
 
-    static func usage() -> Swift.String {
-        guard let usage = Process.Usage.current else { return "what the process holds is not known on this platform" }
+    static func usage(_ usage: Process.Usage? = .current) -> Swift.String {
+        guard let usage else { return "what the process holds is not known on this platform" }
         return "resident \(mebibytes(usage.resident)) MiB, at most \(mebibytes(usage.peak)) MiB, "
             + "\(usage.threads.map { "\($0)" } ?? "unknown") threads, "
             + "\(usage.descriptors.map { "\($0)" } ?? "unknown") open descriptors"

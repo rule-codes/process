@@ -152,10 +152,10 @@ extension Process.Spawn {
         }
 
         private static func nullDevice() throws(Process.Error) -> Path::Path {
-            do {
+            do throws(Path::Path.Error) {
                 return try Path::Path(validating: "/dev/null")
             } catch {
-                preconditionFailure("the null device's path holds no NUL")
+                throw .invalidPath(index: 0)
             }
         }
 
@@ -357,10 +357,10 @@ extension Process.Spawn {
         }
 
         private static func nullDevice() throws(Process.Error) -> Path::Path {
-            do {
+            do throws(Path::Path.Error) {
                 return try Path::Path(validating: "NUL")
             } catch {
-                preconditionFailure("the null device's name holds no NUL byte")
+                throw .invalidPath(index: 0)
             }
         }
 

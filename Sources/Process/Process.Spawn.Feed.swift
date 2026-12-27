@@ -49,28 +49,14 @@
                 return close()
             }
             descriptor.withLock { (descriptor: inout ISO.`9945`.Kernel.Descriptor) in
-                var written = 0
-                while written < bytes.count {
-                    do throws(ISO.`9945`.Kernel.IO.Write.Error) {
-                        let count = try bytes.withUnsafeBufferPointer {
-                            (buffer: UnsafeBufferPointer<UInt8>) throws(ISO.`9945`.Kernel.IO.Write.Error) -> Swift.Int in
-                            try unsafe Swift.Int(
-                                clamping: Kernel.IO.Write.write(
-                                    descriptor,
-                                    from: UnsafeRawBufferPointer(rebasing: UnsafeRawBufferPointer(buffer)[written...])
-                                )
-                            )
-                        }
-                        written += count
-                    } catch {
-                        guard case .platform(let failure) = error else {
-                            fail(.capture(.EINVAL))
-                            break
-                        }
-                        if failure.code.isInterrupted { continue }
-                        if failure.code != .EPIPE { fail(.capture(failure.code)) }
-                        break
+                do throws(ISO.`9945`.Kernel.IO.Write.Error) {
+                    try bytes.withUnsafeBufferPointer { (buffer: UnsafeBufferPointer<UInt8>) throws(ISO.`9945`.Kernel.IO.Write.Error) in
+                        try unsafe Kernel.IO.Write.all(descriptor, from: UnsafeRawBufferPointer(buffer))
                     }
+                } catch .platform(let failure) {
+                    if failure.code != .EPIPE { fail(.capture(failure.code)) }
+                } catch {
+                    fail(.capture(.EINVAL))
                 }
             }
             close()

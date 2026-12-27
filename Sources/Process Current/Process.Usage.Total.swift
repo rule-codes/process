@@ -35,13 +35,18 @@ extension Process.Usage.Total {
 
     public func since(_ earlier: Self) -> Self {
         Self(
-            user: max(.zero, user - earlier.user),
-            system: max(.zero, system - earlier.system),
+            user: Self.spent(user, since: earlier.user),
+            system: Self.spent(system, since: earlier.system),
             faults: faults.since(earlier.faults),
             switches: switches.since(earlier.switches),
             storage: storage.flatMap { later in earlier.storage.map { later.since($0) } },
             calls: calls.flatMap { later in earlier.calls.map { later.since($0) } }
         )
+    }
+
+    private static func spent(_ later: Swift.Duration, since earlier: Swift.Duration) -> Swift.Duration {
+        let start = max(.zero, earlier)
+        return later > start ? later - start : .zero
     }
 }
 

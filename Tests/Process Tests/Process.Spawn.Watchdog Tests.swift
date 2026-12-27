@@ -42,6 +42,31 @@
                 #expect(output.status == .exited(code: 0))
                 #expect(!output.expired)
             }
+
+            struct Stepped: Swift.Clock {
+                let clock = Clock.Test()
+                let steps: AsyncStream<Swift.Duration>.Continuation
+
+                var now: Clock.Test.Instant { clock.now }
+
+                var minimumResolution: Swift.Duration { .zero }
+
+                func sleep(until deadline: Clock.Test.Instant, tolerance: Swift.Duration?) async throws {
+                    let step = now.duration(to: deadline)
+                    steps.yield(step)
+                    await clock.advance(by: step)
+                }
+            }
+
+            @Test
+            func `a long pause is slept in steps that add up to it`() async {
+                let (steps, step) = AsyncStream.makeStream(of: Swift.Duration.self)
+                let longest = Swift.Duration.seconds(Swift.Int32.max)
+                await Process.Spawn._pause(longest * 2 + .seconds(5), on: Stepped(steps: step))
+                await Process.Spawn._pause(.zero, on: Stepped(steps: step))
+                step.finish()
+                #expect(await steps.reduce(into: []) { $0.append($1) } == [longest, longest, .seconds(5)])
+            }
         #endif
     }
 

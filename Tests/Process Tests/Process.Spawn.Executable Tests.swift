@@ -1,5 +1,9 @@
 import Testing
 
+#if !os(Windows)
+    import ISO_9945_C_Library
+#endif
+
 @testable import Process
 
 enum `Process.Spawn.Executable Tests` {}
@@ -21,6 +25,27 @@ extension `Process.Spawn.Executable Tests` {
             static func exitArguments(_ code: Int) -> [Swift.String] { ["-c", "exit \(code)"] }
             static let echoArguments = ["-c", "echo hello"]
             static let separator: Character = "/"
+        #endif
+
+        #if !os(Windows)
+            @Test
+            func `a directory of the list may end with a separator, and only a file that may run is found`() {
+                typealias Executable = Process.Spawn.Executable
+                #expect(Executable._search("sh", in: "/absent:/bin/") == "/bin/sh")
+                #expect(Executable._search("sh", in: "/bin") == "/bin/sh")
+                #expect(Executable._search("bin", in: "/usr") == nil)
+                #expect(Executable._search("passwd", in: "/etc") == nil)
+            }
+
+            @Test
+            func `an empty entry of the list is the current directory, and no list finds nothing`() async {
+                await #expect(processExitsWith: .success) {
+                    try #require(unsafe chdir("/bin") == 0 && setenv("PATH", "", 1) == 0)
+                    #expect(try Process.Spawn.Executable.resolve("sh") == "sh")
+                    try #require(unsafe unsetenv("PATH") == 0)
+                    #expect(throws: Process.Error.executableNotFound("sh")) { try Process.Spawn.Executable.resolve("sh") }
+                }
+            }
         #endif
 
         @Test(.timeLimit(.minutes(1)))

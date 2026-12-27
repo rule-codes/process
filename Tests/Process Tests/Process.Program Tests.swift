@@ -40,6 +40,12 @@
         #endif
 
         @Test
+        func `no words at all are answered too`() {
+            let running = Process.Running { _ throws(Process.Error) in throw .executableNotFound("") }
+            #expect(Process.Program(running: running, path: []).run([]).error.hasPrefix(": "))
+        }
+
+        @Test
         func `a program that cannot be started ends with 127 and says why`() {
             let running = Process.Running { input throws(Process.Error) in
                 throw .executableNotFound(input.configuration.executable)

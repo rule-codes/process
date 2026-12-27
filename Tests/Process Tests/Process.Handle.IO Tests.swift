@@ -1,11 +1,22 @@
 #if IO && !os(Windows)
 
     import Testing
-    import Process
+    @testable import Process
 
     extension Process.Handle {
         @Suite
         struct IO {
+            @Test
+            func `waiting for a child that was reaped already is an error, and a signal to it is not`() throws {
+                let handle = try Process.Spawn.spawn(.init(executable: "/usr/bin/true"))
+                let id = handle.id
+                #expect(try handle.wait() == .exited(code: 0))
+                for group in [Process.Spawn.Group.inherited, .own] {
+                    Process.Spawn.Child(id: id, grace: .zero, group: group).signal(.init(rawValue: 0))
+                }
+                #expect(throws: Process.Error.self) { try Process.Handle(id: id).wait() }
+            }
+
             @Test(.timeLimit(.minutes(1)))
             func `the async wait returns the exit code of a child that exits later`() async throws {
                 let handle = try Process.Spawn.spawn(

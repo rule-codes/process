@@ -40,6 +40,19 @@ struct `Process.Usage.Total Tests` {
         #expect(Self.total(3).since(Self.total(7)) == Self.total(0))
     }
 
+    @Test
+    func `an earlier reading below zero counts as none, at the largest times too`() {
+        let longest = Swift.Duration(_high: .max, low: .max)
+        var later = Self.total(0)
+        later.user = longest
+        later.system = .seconds(2)
+        var earlier = Self.total(0)
+        earlier.user = .zero - longest
+        earlier.system = .seconds(-1)
+        #expect(later.since(earlier).user == longest)
+        #expect(later.since(earlier).system == .seconds(2))
+    }
+
     #if os(macOS) || os(Linux)
         @Test
         func `two readings never go down`() throws {

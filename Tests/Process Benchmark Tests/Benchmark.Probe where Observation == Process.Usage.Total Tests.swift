@@ -2,12 +2,17 @@
     import Benchmark
     import Process
     import Process_Current
-    import Process_Benchmark
+    @testable import Process_Benchmark
     import Testing
 
     @Suite
     struct `Benchmark.Probe where Observation == Process.Usage.Total Tests` {
         @Test
+    func `a platform that tells no usage is named as unsupported`() {
+        #expect(Benchmark.Probe<Process.Usage.Total, Process.Usage.Total, Process.Error>.reading(nil) == .failure(.platformUnsupported))
+    }
+
+    @Test
         func `each measurement holds the user time of its batch`() throws {
             let plan = try Benchmark.Plan(warmup: 0, measurements: 3, batch: 1)
             let workload = Benchmark.Workload<Swift.Duration, Never>(

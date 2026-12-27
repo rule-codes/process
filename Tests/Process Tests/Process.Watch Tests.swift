@@ -25,6 +25,79 @@
         }
 
         @Test
+        func `what is not known is said`() {
+            typealias Watch = Process.Watch
+            #expect(Watch.usage(nil) == "what the process holds is not known on this platform")
+            #expect(Watch.pressure(nil) == "pressure is not known on this platform")
+            let share = Process.Pressure.Share(some: 1.5, full: 0.5)
+            let pressure = Process.Pressure(memory: share, processor: .init(some: 2, full: nil), io: nil)
+            #expect(Watch.pressure(pressure) == "memory pressure 1.5% some, 0.5% full, cpu pressure 2.0% some, no full, io pressure unknown")
+        }
+
+        @Test
+        func `memory is read in whole mebibytes`() {
+            var usage = Self.usage(resident: 3_145_727, peak: nil)
+            #expect(Process.Watch.usage(usage) == "resident 2 MiB, at most unknown MiB, unknown threads, unknown open descriptors")
+            usage.threads = 4
+            usage.descriptors = 5
+            #expect(Process.Watch.usage(usage).hasSuffix("4 threads, 5 open descriptors"))
+        }
+
+        static func usage(resident: Cardinal?, peak: Cardinal?) -> Process.Usage {
+            var usage = Process.Usage.children!
+            usage.resident = resident
+            usage.peak = peak
+            return usage
+        }
+
+        @Test
+        func `memory grew from twenty mebibytes on, and never where a reading lacks`() {
+            let grown = Cardinal(Process.Watch.grown)
+            func grew(_ before: Cardinal?, _ after: Cardinal?) -> Swift.Bool {
+                Process.Watch.grew(from: Self.usage(resident: before, peak: nil), to: Self.usage(resident: after, peak: nil))
+            }
+            #expect(grew(7, Cardinal(Process.Watch.grown + 7)))
+            #expect(!grew(8, Cardinal(Process.Watch.grown + 7)))
+            #expect(!grew(grown, .zero))
+            #expect(!grew(Cardinal(Swift.UInt.max), Cardinal(Swift.UInt.max)))
+            #expect(!grew(nil, grown) && !grew(.zero, nil))
+        }
+
+        @Test
+        func `the peak was raised only by a higher one`() {
+            func raised(_ before: Cardinal?, _ after: Cardinal?) -> Swift.Bool {
+                Process.Watch.raised(from: Self.usage(resident: nil, peak: before), to: Self.usage(resident: nil, peak: after))
+            }
+            #expect(raised(1, 2))
+            #expect(!raised(2, 2))
+            #expect(!raised(nil, 2) && !raised(2, nil))
+        }
+
+        @Test
+        func `a stall names the last five of the lines noted`() {
+            let lines = Lines()
+            let watch = Process.Watch(writing: lines.write, ending: { lines.ended.open() })
+            for number in 1...Process.Watch.kept + 3 { watch.note("line \(number)") }
+            #expect(watch.recent.withLock { $0.count } == Process.Watch.kept)
+            #expect(watch.recent.withLock { $0.first } == "line 4")
+            watch.stalled(after: .seconds(1))
+            #expect(lines.all.first?.contains("answered last: line 19 | line 20 | line 21 | line 22 | line 23; still answering: ") == true)
+            #expect(lines.ended.isOpen)
+        }
+
+        @Test
+        func `a process that can open nothing still tells its times`() async {
+            await #expect(processExitsWith: .success) {
+                try #require(`Process.Spawn.Wiring Tests`.allow(descriptors: 0))
+                let usage = try #require(Process.Usage.current)
+                #expect(usage.resident == nil && usage.threads == nil && usage.descriptors == nil)
+                #expect(usage.peak != nil)
+                #expect(usage.total.storage == nil && usage.total.calls == nil)
+                #expect(Process.Pressure.current == nil)
+            }
+        }
+
+        @Test
         func `a step that grows memory is reported`() async {
             let lines = Lines()
             let held = await Process.Watch.measuring("growing", writing: lines.write) { Self.touch(mebibytes: 128) }
