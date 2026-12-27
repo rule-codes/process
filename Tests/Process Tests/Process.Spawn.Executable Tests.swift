@@ -1,10 +1,10 @@
 import Testing
 
+@testable import Process
+
 #if !os(Windows)
     import ISO_9945_C_Library
 #endif
-
-@testable import Process
 
 enum `Process.Spawn.Executable Tests` {}
 
@@ -37,7 +37,7 @@ extension `Process.Spawn.Executable Tests` {
                 #expect(Executable._search("passwd", in: "/etc") == nil)
             }
 
-            @Test
+            @Test(.timeLimit(.minutes(1)))
             func `an empty entry of the list is the current directory, and no list finds nothing`() async {
                 await #expect(processExitsWith: .success) {
                     try #require(unsafe chdir("/bin") == 0 && setenv("PATH", "", 1) == 0)

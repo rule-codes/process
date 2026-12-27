@@ -6,7 +6,7 @@
     extension Process.Handle {
         @Suite
         struct IO {
-            @Test
+            @Test(.timeLimit(.minutes(1)))
             func `waiting for a child that was reaped already is an error, and a signal to it is not`() throws {
                 let handle = try Process.Spawn.spawn(.init(executable: "/usr/bin/true"))
                 let id = handle.id
