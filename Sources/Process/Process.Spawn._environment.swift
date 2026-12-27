@@ -31,7 +31,7 @@
         internal static func _flattenEnvironment(_ environment: [[UInt8]: [UInt8]]) -> [[UInt8]] {
             environment.sorted { $0.key.lexicographicallyPrecedes($1.key) }.map { name, value in
                 var entry: [UInt8] = []
-                entry.reserveCapacity(name.count + 1 + value.count)
+                entry.reserveCapacity(name.count &+ 1 &+ value.count)
                 entry.append(contentsOf: name)
                 entry.append(UInt8(ascii: "="))
                 entry.append(contentsOf: value)
