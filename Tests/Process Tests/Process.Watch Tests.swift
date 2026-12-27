@@ -240,6 +240,65 @@
         }
 
         @Test
+        func `an executor that stays late is reported again`() {
+            let executor = Thread.Executor()
+            let blocked = Thread.Gate()
+            let warned = Thread.Gate()
+            let lines = Lines()
+            let watch = Process.Watch(writing: { line in
+                lines.write(line)
+                if lines.all.count == 2 { warned.open() }
+            })
+            Task(executorPreference: executor) { blocked.wait() }
+            watch.start(on: executor, every: .seconds(1), within: .seconds(120), late: .milliseconds(20))
+            #expect(warned.wait(timeout: .seconds(30)))
+            watch.stop()
+            blocked.open()
+            executor.shutdown()
+        }
+
+        @Test(arguments: [(Swift.Duration.milliseconds(50), Swift.Duration.seconds(60)), (.seconds(60), .milliseconds(50))])
+        func `a watch that was stopped reports nothing, though something still holds it`(
+            _ limit: Swift.Duration,
+            _ late: Swift.Duration
+        ) throws {
+            let executor = Thread.Executor()
+            let blocked = Thread.Gate()
+            let lines = Lines()
+            let written = Thread.Gate()
+            let watch = Process.Watch(
+                writing: { line in
+                    lines.write(line)
+                    written.open()
+                },
+                ending: {}
+            )
+            watch.start(on: executor, every: .milliseconds(10), within: limit, late: late)
+            let held = (watch.watch.withLock { $0 }, watch.early.withLock { $0 })
+            watch.stop()
+            Task(executorPreference: executor) { blocked.wait() }
+            #expect(!written.wait(timeout: .milliseconds(1500)))
+            #expect(lines.all == [])
+            blocked.open()
+            executor.shutdown()
+            withExtendedLifetime(held) {}
+        }
+
+        @Test
+        func `a step is slow from the lateness on`() {
+            #expect(Process.Watch.slow(Process.Watch.late))
+            #expect(!Process.Watch.slow(Process.Watch.late - .nanoseconds(1)))
+        }
+
+        @Test
+        func `a change of memory is told from one reading to the next`() {
+            let mebibyte: Swift.UInt = 1_048_576
+            let before = Self.usage(resident: Cardinal(mebibyte), peak: Cardinal(2 * mebibyte))
+            let after = Self.usage(resident: Cardinal(3 * mebibyte), peak: nil)
+            #expect(Process.Watch.change(from: before, to: after) == "resident 1 to 3 MiB, at most 2 to unknown MiB")
+        }
+
+        @Test
         func `a warning that ends after the stop starts no new watch`() throws {
             let executor = Thread.Executor()
             let watch = Process.Watch(writing: { _ in })

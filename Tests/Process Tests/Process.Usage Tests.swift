@@ -61,6 +61,16 @@
                 #expect(pressure.memory != nil || pressure.processor != nil || pressure.io != nil)
             }
         }
+
+        #if os(Linux)
+            @Test
+            func `the pressure on memory is known exactly where the system tells it`() throws {
+                let told = try Process.Spawn.run(
+                    .init(executable: "/bin/cat", arguments: ["/proc/pressure/memory"], stdout: .pipe, stderr: .null)
+                )
+                #expect((Process.Pressure.current?.memory != nil) == told.output.hasPrefix("some "))
+            }
+        #endif
     }
 
 #endif

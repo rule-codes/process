@@ -44,6 +44,22 @@
     struct `Process.Spawn.Configuration Tests` {
 
         @Test
+        func `what the caller has stays beside a change`() throws {
+            let path = unsafe Swift.String(cString: try #require(getenv("PATH")))
+            var configuration = Process.Spawn.Configuration(executable: "/usr/bin/env", stdout: .pipe)
+            configuration.changes = ["PROCESS_TEST_CHANGE": Array("1".utf8)]
+            let lines = try Process.Spawn.run(configuration).output.split(separator: "\n")
+            #expect(lines.contains("PATH=\(path)"))
+            #expect(lines.contains("PROCESS_TEST_CHANGE=1"))
+        }
+
+        @Test
+        func `a program found by its name is told that name, not its path`() throws {
+            let output = try Process.Spawn.run(.init(executable: "sh", arguments: ["-c", "echo $0"], stdout: .pipe))
+            #expect(output.output == "sh\n")
+        }
+
+        @Test
         func `a name that the child's own PATH does not hold is not found`() {
             for environment in [["PATH": "/absent"], ["A": "b"]] {
                 var configuration = Process.Spawn.Configuration(executable: "sh", environment: environment)

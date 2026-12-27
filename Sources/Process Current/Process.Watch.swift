@@ -120,7 +120,7 @@ extension Process.Watch {
         let result = await body()
         let took = ContinuousClock.now - at
         guard let before, let after = Process.Usage.current,
-            Self.grew(from: before, to: after) || Self.raised(from: before, to: after) || took >= Self.late
+            Self.grew(from: before, to: after) || Self.raised(from: before, to: after) || Self.slow(took)
         else { return result }
         write("memory: \(step) took \(took); \(Self.change(from: before, to: after)); \(Self.pressure())")
         return result
@@ -154,6 +154,8 @@ extension Process.Watch {
         guard let earlier = before.resident, let later = after.resident else { return false }
         return later.subtract.saturating(earlier) >= Cardinal(Self.grown)
     }
+
+    static func slow(_ took: Swift.Duration) -> Swift.Bool { took >= Self.late }
 
     static func raised(from before: Process.Usage, to after: Process.Usage) -> Swift.Bool {
         guard let earlier = before.peak, let later = after.peak else { return false }
