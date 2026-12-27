@@ -174,8 +174,8 @@
             let before = try #require(Process.Usage.current)
             for _ in 0..<200 { try await run() }
             let after = try #require(Process.Usage.current)
-            #expect(try #require(after.descriptors) < #require(before.descriptors) + 150)
-            #expect(try #require(after.threads) < #require(before.threads) + 50)
+            #expect(try #require(after.descriptors) < #require(before.descriptors).add.exact(150))
+            #expect(try #require(after.threads) < #require(before.threads).add.exact(50))
         }
     }
 
