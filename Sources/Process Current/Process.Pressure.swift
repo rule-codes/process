@@ -23,8 +23,7 @@ extension Process.Pressure {
         #if os(Linux)
             func share(_ resource: Linux.Pressure.Resource) -> Share? {
                 do throws(Linux.Process.Error) {
-                    guard let pressure = try Linux.Pressure(of: resource) else { return nil }
-                    return Share(some: pressure.some, full: pressure.full)
+                    return try Linux.Pressure(of: resource).map { Share(some: $0.some, full: $0.full) }
                 } catch {
                     return nil
                 }

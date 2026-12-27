@@ -610,7 +610,7 @@ extension Process.Spawn.Executable {
             while true {
                 do throws(Error::Error) {
                     let waited = ContinuousClock.now - start
-                    let remaining = waited < duration ? _durationToPollMilliseconds(duration - waited) : 0
+                    let remaining = _durationToPollMilliseconds(Swift.max(duration, .zero) - waited)
                     guard try Kernel.Poll.poll(&entries, timeout: remaining) == .zero else { return false }
                     if ContinuousClock.now - start >= duration { return true }
                 } catch {
@@ -629,9 +629,7 @@ extension Process.Spawn.Executable {
             }
         }
         internal static func _durationToPollMilliseconds(_ duration: Swift.Duration) -> Int32 {
-            guard duration > .zero else { return 0 }
-            guard duration < .milliseconds(Int32.max) else { return Int32.max }
-            let (seconds, attoseconds) = duration.components
+            let (seconds, attoseconds) = Swift.min(Swift.max(duration, .zero), .milliseconds(Int32.max)).components
             return Int32(clamping: seconds &* 1000 &+ (attoseconds &+ 999_999_999_999_999) / 1_000_000_000_000_000)
         }
     }

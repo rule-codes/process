@@ -8,28 +8,28 @@
   },
   {
     "place": "Sources/Process/Process.Spawn.Child.Ending.swift take arithmetic",
-    "digest": "52c032293c387d70-415ca1db29e30b6c",
+    "digest": "52c032293c387d70-2af396fb01d24c3c",
     "claim": "safe",
     "reason": "`draining` starts at the number `supervise` in Process.Spawn.Child.swift hands to `init(draining:)`, a sum of three terms that are each 0 or 1, and `take` lowers it by one for an event. Going below Int.min would take 2^63 events, and each of the at most three tasks for a stream gives one.",
     "writer": 9607
   },
   {
     "place": "Sources/Process/Process.Spawn.Child.Ending.swift take arithmetic",
-    "digest": "9f9f902539f0bc44-415ca1db29e30b6c",
+    "digest": "9f9f902539f0bc44-2af396fb01d24c3c",
     "claim": "safe",
     "reason": "`draining` starts at the number `supervise` in Process.Spawn.Child.swift hands to `init(draining:)`, a sum of three terms that are each 0 or 1, and `take` lowers it by one for an event. Going below Int.min would take 2^63 events, and each of the at most three tasks for a stream gives one.",
     "writer": 9607
   },
   {
     "place": "Sources/Process/Swift.Clock where Duration == Swift.Duration.swift pause unseen",
-    "digest": "6a686d45d028c916-64c1f0906b609f69",
+    "digest": "6a686d45d028c916-3fb185763266d9d3",
     "claim": "safe",
     "reason": "A clock's sleep fails where the deadline does not fit what the system counts. `step` is `Swift.min(left, .seconds(Swift.Int32.max))` with `left` never below zero, so every call asks for between 0 and about 68 years, which each clock of the standard library takes.",
     "writer": 9607
   },
   {
     "place": "Sources/Process/Swift.Clock where Duration == Swift.Duration.swift pause arithmetic",
-    "digest": "ffe4bbdb483b276b-64c1f0906b609f69",
+    "digest": "ffe4bbdb483b276b-3fb185763266d9d3",
     "claim": "safe",
     "reason": "`left` starts at `Swift.max(duration, .zero)` and `step` is the smaller of `left` and a positive constant, so the difference lies between zero and `left`.",
     "writer": 9607
