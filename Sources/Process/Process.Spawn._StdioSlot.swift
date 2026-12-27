@@ -34,7 +34,7 @@
                     let drainThread: Microsoft.Windows32.Kernel.Thread.Handle
                     do throws(Microsoft.Windows32.Kernel.Thread.Error) {
                         drainThread = try Microsoft.Windows32.Kernel.Thread.create {
-                            stderrDrain.result = Process.Spawn._drainRawHandle(stderrRaw)
+                            stderrDrain.finish(Process.Spawn._drainRawHandle(stderrRaw))
                         }
                     } catch {
                         switch error {
@@ -51,7 +51,7 @@
                     }
                     _ = consume errorRead
                     captured = try drained.get()
-                    complained = try stderrDrain.result.get()
+                    complained = try stderrDrain.get()
                 } else {
                     captured = try _drainBytes(read)
                 }

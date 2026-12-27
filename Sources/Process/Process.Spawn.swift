@@ -311,17 +311,15 @@ extension Process.Spawn.Executable {
 
             return try unsafe _withPointers(to: vector, entries) {
                 (
-                    vectorPtr: UnsafePointer<UnsafePointer<Path.Char>?>,
-                    envpPtr: UnsafePointer<UnsafePointer<Path.Char>?>?
+                    path: UnsafePointer<Path.Char>,
+                    argv: UnsafePointer<UnsafePointer<Path.Char>?>,
+                    envp: UnsafePointer<UnsafePointer<Path.Char>?>?
                 ) throws(Process.Error) -> ISO.`9945`.Kernel.Process.ID in
-                guard let path = unsafe vectorPtr[0] else {
-                    preconditionFailure("spawn vector always contains the executable path")
-                }
-                return try unsafe _spawn(
+                try unsafe _spawn(
                     configuration,
                     path: path,
-                    argv: vectorPtr + 1,
-                    envp: envpPtr,
+                    argv: argv,
+                    envp: envp,
                     actions: actions,
                     isolation: isolated ? .isolated : .inherited
                 )
@@ -608,12 +606,13 @@ extension Process.Spawn.Executable {
             _ duration: Swift.Duration,
             before entries: inout [ISO.`9945`.Kernel.Poll.Entry]
         ) -> Swift.Bool? {
-            let end = ContinuousClock.now + duration
+            let start = ContinuousClock.now
             while true {
                 do throws(Error::Error) {
-                    let remaining = _durationToPollMilliseconds(end - ContinuousClock.now)
+                    let waited = ContinuousClock.now - start
+                    let remaining = waited < duration ? _durationToPollMilliseconds(duration - waited) : 0
                     guard try Kernel.Poll.poll(&entries, timeout: remaining) == .zero else { return false }
-                    if ContinuousClock.now >= end { return true }
+                    if ContinuousClock.now - start >= duration { return true }
                 } catch {
                     if !error.code.isInterrupted { return nil }
                 }
@@ -630,19 +629,10 @@ extension Process.Spawn.Executable {
             }
         }
         internal static func _durationToPollMilliseconds(_ duration: Swift.Duration) -> Int32 {
-            let components = duration.components
-            let attosecondsPerMs: Int64 = 1_000_000_000_000_000
-            let secondsPart = components.seconds
-            let attosPart = components.attoseconds
-
-            let msFromAttos = (attosPart + attosecondsPerMs - 1) / attosecondsPerMs
-            let secondsMs = secondsPart.multipliedReportingOverflow(by: 1000)
-            if secondsMs.overflow { return Int32.max }
-            let total = secondsMs.partialValue.addingReportingOverflow(msFromAttos)
-            if total.overflow { return Int32.max }
-            if total.partialValue <= 0 { return 0 }
-            if total.partialValue > Int64(Int32.max) { return Int32.max }
-            return Int32(total.partialValue)
+            guard duration > .zero else { return 0 }
+            guard duration < .milliseconds(Int32.max) else { return Int32.max }
+            let (seconds, attoseconds) = duration.components
+            return Int32(clamping: seconds &* 1000 &+ (attoseconds &+ 999_999_999_999_999) / 1_000_000_000_000_000)
         }
     }
 

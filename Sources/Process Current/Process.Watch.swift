@@ -143,7 +143,7 @@ extension Process.Watch {
 
     static func grew(from before: Process.Usage, to after: Process.Usage) -> Swift.Bool {
         guard let earlier = before.resident, let later = after.resident else { return false }
-        return Swift.UInt(later) >= Swift.UInt(earlier) + Self.grown
+        return later.subtract.saturating(earlier) >= Cardinal(Self.grown)
     }
 
     static func raised(from before: Process.Usage, to after: Process.Usage) -> Swift.Bool {

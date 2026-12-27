@@ -164,11 +164,7 @@
             on clock: some Swift.Clock<Swift.Duration>,
             then event: Event
         ) async -> Event {
-            do {
-                try await clock.sleep(for: duration)
-            } catch {
-
-            }
+            await Process.Spawn._pause(duration, on: clock)
             return event
         }
 
@@ -346,11 +342,7 @@
             on clock: some Swift.Clock<Swift.Duration>,
             then event: Event
         ) async -> Event {
-            do {
-                try await clock.sleep(for: duration)
-            } catch {
-
-            }
+            await Process.Spawn._pause(duration, on: clock)
             return event
         }
 

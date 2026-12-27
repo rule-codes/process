@@ -32,7 +32,7 @@
             let read = hooks.read
             do throws(Microsoft.Windows32.Kernel.Thread.Error) {
                 reader = try hooks.launch {
-                    drain.result = read(raw, .stderr)
+                    drain.finish(read(raw, .stderr))
                 }
                 self.descriptor = consume descriptor
             } catch {
@@ -55,7 +55,7 @@
 
         internal mutating func collect() throws(Process.Error) -> [UInt8] {
             join()
-            return try drain.result.get()
+            return try drain.get()
         }
 
         internal mutating func finish() throws(Process.Error) -> Process.Status {

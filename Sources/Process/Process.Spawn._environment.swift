@@ -69,6 +69,7 @@
             to vector: [[UInt8]],
             _ environment: [[UInt8]]?,
             _ body: (
+                UnsafePointer<Path.Char>,
                 UnsafePointer<UnsafePointer<Path.Char>?>,
                 UnsafePointer<UnsafePointer<Path.Char>?>?
             ) throws(Process.Error) -> ISO.`9945`.Kernel.Process.ID
@@ -81,12 +82,10 @@
                 storage.append(0)
             }
 
-            let outcome: Result<ISO.`9945`.Kernel.Process.ID, Process.Error> = storage.withUnsafeBufferPointer { bytes in
-                guard var next = bytes.baseAddress else {
-                    preconditionFailure("the vector holds at least the path")
-                }
+            func point(at path: UnsafePointer<Path.Char>) throws(Process.Error) -> ISO.`9945`.Kernel.Process.ID {
                 var pointers: [UnsafePointer<Path.Char>?] = unsafe []
                 unsafe pointers.reserveCapacity(strings.count + 2)
+                var next = unsafe path
                 for string in vector {
                     unsafe pointers.append(next)
                     unsafe next += string.count + 1
@@ -97,20 +96,15 @@
                     unsafe next += string.count + 1
                 }
                 unsafe pointers.append(nil)
-                return pointers.withUnsafeBufferPointer { table in
-                    guard let start = table.baseAddress else {
-                        preconditionFailure("a vector ends with nil")
-                    }
-                    do throws(Process.Error) {
-                        return unsafe .success(
-                            try body(start, environment == nil ? nil : start + vector.count + 1)
-                        )
-                    } catch {
-                        return .failure(error)
-                    }
+
+                func launch(
+                    _ table: UnsafePointer<UnsafePointer<Path.Char>?>
+                ) throws(Process.Error) -> ISO.`9945`.Kernel.Process.ID {
+                    try unsafe body(path, table + 1, environment == nil ? nil : table + vector.count + 1)
                 }
+                return try unsafe launch(pointers)
             }
-            return try outcome.get()
+            return try unsafe point(at: storage)
         }
     }
 

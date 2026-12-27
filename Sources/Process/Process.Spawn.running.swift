@@ -89,12 +89,17 @@
             }
         }
 
-        private static func _pause(
+        internal static func _pause(
             _ duration: Swift.Duration,
             on clock: some Swift.Clock<Swift.Duration>
         ) async {
+            var left = duration
             do {
-                try await clock.sleep(for: duration)
+                while left > .zero {
+                    let step = Swift.min(left, .seconds(Swift.Int32.max))
+                    try await clock.sleep(for: step)
+                    left -= step
+                }
             } catch {
 
             }

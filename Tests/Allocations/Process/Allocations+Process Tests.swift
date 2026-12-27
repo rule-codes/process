@@ -4,8 +4,8 @@
     import Testing
 
     extension Allocations {
-        // WHY: never mutated after init; the count reads it so the call is not folded at compile time.
-        nonisolated(unsafe) static let program: Swift.String = "/bin/true"
+        @inline(never)
+        static var program: Swift.String { "/bin/true" }
 
         static var quiet: Process.Spawn.Configuration {
             .init(executable: program, environment: [:])
