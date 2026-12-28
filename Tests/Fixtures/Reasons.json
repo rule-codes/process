@@ -22,14 +22,14 @@
   },
   {
     "place": "Sources/Process/Swift.Clock where Duration == Swift.Duration.swift pause unseen",
-    "digest": "6a686d45d028c916-554b109748c63c89",
+    "digest": "6a686d45d028c916-f26c7cbebd8dd0f6",
     "claim": "safe",
     "reason": "A clock's sleep fails where the deadline does not fit what the system counts. `step` is `Swift.min(left, .seconds(Swift.Int32.max))` with `left` never below zero, so every call asks for between 0 and about 68 years, which each clock of the standard library takes.",
     "writer": 9765
   },
   {
     "place": "Sources/Process/Swift.Clock where Duration == Swift.Duration.swift pause arithmetic",
-    "digest": "ffe4bbdb483b276b-554b109748c63c89",
+    "digest": "ffe4bbdb483b276b-f26c7cbebd8dd0f6",
     "claim": "safe",
     "reason": "`left` starts at `Swift.max(duration, .zero)` and `step` is the smaller of `left` and a positive constant, so the difference lies between zero and `left`.",
     "writer": 9765
