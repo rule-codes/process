@@ -14,6 +14,15 @@
         }
 
         @Test
+        func `without a descriptor to read it, no figure is made up`() async {
+            await #expect(processExitsWith: .success) {
+                var memory: Process.Memory?
+                `Process.Spawn.Wiring Tests`.allowing(descriptors: 0) { memory = Process.Memory.current }
+                #expect(memory == Process.Memory(anonymous: nil, huge: nil))
+            }
+        }
+
+        @Test
         func `the line of a minute names each figure in MiB, and an unread one as unknown`() {
             let memory = Process.Memory(anonymous: Cardinal(UInt(3 * 1_048_576)), huge: nil)
             #expect(

@@ -359,7 +359,10 @@ extension Process.Spawn.Executable {
                     if drained.overflowed.contains(.stderr) { stderrDone = true }
                 }
 
-                for index in entries.indices where index == 0 ? stdoutDone : stderrDone { entries[index].descriptor = -1 }
+                for index in entries.indices {
+                    let done = index == 0 ? stdoutDone : stderrDone
+                    if done { entries[index].descriptor = -1 }
+                }
 
                 do throws(Error::Error) {
                     _ = try Kernel.Poll.poll(&entries, timeout: drained.overflowed.isEmpty ? -1 : 10)

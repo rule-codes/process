@@ -89,5 +89,33 @@
     "claim": "unreachable",
     "reason": "A path is refused only when it is empty or holds a control character, a NUL included, and `nullDevice()` hands over the literal \"/dev/null\". The compiler asks for the catch because `init(validating:)` can throw.",
     "writer": 9607
+  },
+  {
+    "place": "Sources/Process/Process.Spawn.running.swift Process.Spawn._running unrun",
+    "digest": "78c60f688f7bf20c",
+    "claim": "unreachable",
+    "reason": "The switch must name every case of the descriptor's error. This code is compiled for Linux only, and there `Kernel.Process.Descriptor.create`, called above it, throws only `.create`: pidfd_open(2) does not wait, so nothing interrupts it.",
+    "writer": 9765
+  },
+  {
+    "place": "Sources/Process/Process.Spawn.swift Process.Spawn._join unrun",
+    "digest": "ac01eeb554f086f4",
+    "claim": "unreachable",
+    "reason": "pthread_join(3) fails only for a thread that is detached, joined before or the caller itself. `_join` consumes a handle that cannot be copied, so it was neither joined nor detached, and its callers `_runWithCapture` and `_disarmWatchdog` run on the thread that started it. The compiler asks for the catch because `join` can throw.",
+    "writer": 9765
+  },
+  {
+    "place": "Sources/Process/Process.Spawn.swift Process.Spawn._detach unrun",
+    "digest": "8b6b5fd8f4bd7dbc",
+    "claim": "unreachable",
+    "reason": "pthread_detach(3) fails only for a thread that is detached or joined before. `_detach` consumes a handle that cannot be copied, straight from `Feed.start`, so neither has happened. The compiler asks for the catch because `detach` can throw.",
+    "writer": 9765
+  },
+  {
+    "place": "Sources/Process/Process.Spawn.running.swift Process.Spawn._supervise call",
+    "digest": "226211d3bb7eb9ec",
+    "claim": "unnoticeable",
+    "reason": "`running` reaps the child right after `_supervise` returns, and `Control.reap` waits for its end itself. Without this wait the result is the same for every child; only a thread of the pool is blocked for as long as the kill takes.",
+    "writer": 9765
   }
 ]
