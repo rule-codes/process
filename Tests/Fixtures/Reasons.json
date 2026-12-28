@@ -8,49 +8,49 @@
   },
   {
     "place": "Sources/Process/Process.Spawn.Child.Ending.swift take arithmetic",
-    "digest": "52c032293c387d70-4e515bede28caa28",
+    "digest": "52c032293c387d70-d9743eb64cc827d6",
     "claim": "safe",
     "reason": "`draining` starts at the number `supervise` in Process.Spawn.Child.swift hands to `init(draining:)`, a sum of three terms that are each 0 or 1, and `take` lowers it by one for an event. Going below Int.min would take 2^63 events, and each of the at most three tasks for a stream gives one.",
     "writer": 9765
   },
   {
     "place": "Sources/Process/Process.Spawn.Child.Ending.swift take arithmetic",
-    "digest": "9f9f902539f0bc44-4e515bede28caa28",
+    "digest": "9f9f902539f0bc44-d9743eb64cc827d6",
     "claim": "safe",
     "reason": "`draining` starts at the number `supervise` in Process.Spawn.Child.swift hands to `init(draining:)`, a sum of three terms that are each 0 or 1, and `take` lowers it by one for an event. Going below Int.min would take 2^63 events, and each of the at most three tasks for a stream gives one.",
     "writer": 9765
   },
   {
     "place": "Sources/Process/Swift.Clock where Duration == Swift.Duration.swift pause unseen",
-    "digest": "6a686d45d028c916-f26c7cbebd8dd0f6",
+    "digest": "6a686d45d028c916-06520b03f6ed0fac",
     "claim": "safe",
     "reason": "A clock's sleep fails where the deadline does not fit what the system counts. `step` is `Swift.min(left, .seconds(Swift.Int32.max))` with `left` never below zero, so every call asks for between 0 and about 68 years, which each clock of the standard library takes.",
     "writer": 9765
   },
   {
     "place": "Sources/Process/Swift.Clock where Duration == Swift.Duration.swift pause arithmetic",
-    "digest": "ffe4bbdb483b276b-f26c7cbebd8dd0f6",
+    "digest": "ffe4bbdb483b276b-06520b03f6ed0fac",
     "claim": "safe",
     "reason": "`left` starts at `Swift.max(duration, .zero)` and `step` is the smaller of `left` and a positive constant, so the difference lies between zero and `left`.",
     "writer": 9765
   },
   {
     "place": "Sources/Process/Process.Spawn.running.swift _ending unseen",
-    "digest": "fe4f903aae0e9fbe-4307d5524b69978f",
+    "digest": "fe4f903aae0e9fbe-7bd96252e68da467",
     "claim": "safe",
     "reason": "`makeStream` is handed a type and no value, so it keeps every element: its documentation states no condition, and nothing a caller of `_ending` does reaches it.",
     "writer": 9765
   },
   {
     "place": "Sources/Process/Process.Spawn.running.swift _end unseen",
-    "digest": "903257e6723e0336-4307d5524b69978f",
+    "digest": "903257e6723e0336-7bd96252e68da467",
     "claim": "safe",
     "reason": "An AsyncStream ends the program only when two tasks await its next element at once. Each stream comes from its own `_ending()`: `stops` in `running`, `cancellation` in `Child.output` and `done` in `output(of:)`. Each is handed to one supervision, where one task of the group calls `_end` once.",
     "writer": 9765
   },
   {
     "place": "Sources/Process/Process.Spawn.swift _elapsed arithmetic",
-    "digest": "e70ab5158ac504ea-5f5263fcee3e7788",
+    "digest": "e70ab5158ac504ea-60b18939d7349e22",
     "claim": "safe",
     "reason": "`waited` starts at zero, and the loop goes round again only `while waited < duration`. So the difference lies between zero and `Swift.max(duration, .zero)`.",
     "writer": 9765
