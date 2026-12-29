@@ -77,7 +77,7 @@
             }
             let before = try open()
             for _ in 0..<8 { _ = try await Self.failures(run) }
-            #expect(try open() < before + 8)
+            #expect(try open() < before.add.exact(8))
         }
     }
 
