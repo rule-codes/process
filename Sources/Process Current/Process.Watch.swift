@@ -134,7 +134,7 @@ extension Process.Watch {
         while !Task.isCancelled {
             let added = note().map { "; \($0)" } ?? ""
             write("process: \(Self.usage()); \(Self.memory())\(Self.pressure())\(added)")
-            do { try await clock.pause(for: interval) } catch { return }
+            guard await clock.pause(for: interval) else { return }
         }
     }
 

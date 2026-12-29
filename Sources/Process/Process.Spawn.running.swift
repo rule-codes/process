@@ -104,11 +104,7 @@
             _ duration: Swift.Duration,
             on clock: some Swift.Clock<Swift.Duration>
         ) async {
-            do {
-                try await clock.pause(for: duration)
-            } catch {
-
-            }
+            _ = await clock.pause(for: duration)
         }
     }
 
