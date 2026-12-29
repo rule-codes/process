@@ -54,19 +54,7 @@
             Swift.String(decoding: bytes ?? [], as: UTF8.self)
         }
 
-        struct Announced: Swift.Clock {
-            let clock = Clock.Test()
-            let sleeps: AsyncStream<Swift.Void>.Continuation
-
-            var now: Clock.Test.Instant { clock.now }
-
-            var minimumResolution: Swift.Duration { .zero }
-
-            func sleep(until deadline: Clock.Test.Instant, tolerance: Swift.Duration?) async throws {
-                sleeps.yield()
-                try await clock.sleep(until: deadline, tolerance: tolerance)
-            }
-        }
+        typealias Announced = Shared.Announced
     }
 
     extension `Process.Spawn.running.Windows Tests` {

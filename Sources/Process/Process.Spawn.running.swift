@@ -294,10 +294,6 @@
             ) async -> Swift.Bool {
                 let expired = await withTaskGroup(of: Process.Child.Cause.self) { group in
                     group.addTask {
-                        await _exit(control)
-                        return .exited
-                    }
-                    group.addTask {
                         await _end(of: stops)
                         return .stopped
                     }
@@ -307,20 +303,9 @@
                             return .limit
                         }
                     }
-                    var exited = false
-                    var expired = false
-                    waiting: while let cause = await group.next() {
-                        switch cause {
-                        case .exited: exited = true
-                        case .stopped: break waiting
-
-                        case .limit:
-                            expired = !exited
-                            break waiting
-                        }
-                    }
+                    let first = await group.next()
                     group.cancelAll()
-                    return expired
+                    return first == .limit && !control.ended
                 }
 
                 for step in ending.steps {

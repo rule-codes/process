@@ -134,6 +134,14 @@
                 }
             }
 
+            internal var ended: Swift.Bool {
+                do throws(Process.Error) {
+                    return try handle.exited(within: .zero)
+                } catch {
+                    return false
+                }
+            }
+
             internal func exited() async throws(Process.Error) {
                 do throws(Microsoft.Windows32.Kernel.Process.Error) {
                     _ = try await handle.awaitExit()

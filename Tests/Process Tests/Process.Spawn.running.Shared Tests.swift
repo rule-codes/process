@@ -1,6 +1,7 @@
 #if IO
 
     import Byte
+    import Clock_Concurrency
     import Either
     import Process
     import Process_Current
@@ -39,6 +40,9 @@
             static var brief: Process.Spawn.Configuration { shell("echo hi", stdin: .pipe, stderr: .pipe) }
             static let newline = "\n"
             static let ended = Process.Status.signaled(signal: 15)
+            static var quitter: Process.Spawn.Configuration {
+                .init(executable: "/bin/sh", arguments: ["-c", "exit 4"], stdout: .pipe, timeout: .seconds(600))
+            }
 
             static func reaped(_ id: ID) -> Swift.Bool {
                 do throws(ISO.`9945`.Kernel.Process.Error) {
@@ -92,6 +96,14 @@
             static var brief: Process.Spawn.Configuration { command("echo hi", stdin: .pipe, stderr: .pipe) }
             static let newline = "\r\n"
             static let ended = Process.Status.exited(code: 1)
+            static var quitter: Process.Spawn.Configuration {
+                .init(
+                    executable: #"C:\Windows\System32\cmd.exe"#,
+                    arguments: ["/D", "/C", "exit 4"],
+                    stdout: .pipe,
+                    timeout: .seconds(600)
+                )
+            }
 
             static func reaped(_ id: ID) -> Swift.Bool {
                 guard let process = unsafe OpenProcess(DWORD(PROCESS_QUERY_LIMITED_INFORMATION), false, id) else {
@@ -113,6 +125,20 @@
             let got = await Stream.Laws.collect(&reader, chunk: 4096)
             return Swift.String(decoding: got.bytes.map { Swift.UInt8(bitPattern: $0) }, as: UTF8.self)
         }
+
+        struct Announced: Swift.Clock {
+            let sleeps: AsyncStream<Swift.Void>.Continuation
+            var clock = Clock.Test()
+
+            var now: Clock.Test.Instant { clock.now }
+
+            var minimumResolution: Swift.Duration { .zero }
+
+            func sleep(until deadline: Clock.Test.Instant, tolerance: Swift.Duration?) async throws {
+                sleeps.yield()
+                try await clock.sleep(until: deadline, tolerance: tolerance)
+            }
+        }
     }
 
     extension `Process.Spawn.running.Shared Tests` {
@@ -122,6 +148,20 @@
             #expect(finished.status == Self.ended)
             #expect(!finished.expired)
             #expect(Self.reaped(finished.value))
+        }
+
+        @Test
+        func `a time limit that passes after the child's end is no expiry`() async throws {
+            let (sleeps, sleeping) = AsyncStream.makeStream(of: Swift.Void.self)
+            let clock = Announced(sleeps: sleeping)
+            let finished = try await Process.Spawn.running(Self.quitter, clock: clock) { child throws in
+                var sleeper = sleeps.makeAsyncIterator()
+                _ = await sleeper.next()
+                try await child.exited()
+                await clock.clock.advance(by: .seconds(600))
+            }
+            #expect(finished.status == .exited(code: 4))
+            #expect(!finished.expired)
         }
 
         @Test(.timeLimit(.minutes(2)))
