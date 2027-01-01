@@ -1,6 +1,7 @@
 #if os(Windows)
 
     import Path
+    import Standard_Library_Extensions_Test_Support
     import Testing
     @testable import Process
 
@@ -8,7 +9,7 @@
         @Suite
         struct Test {
 
-            @Test(.timeLimit(.minutes(1)))
+            @Test(.hang)
             func `cmd.exe /C 'echo hello' → captured stdout is 'hellobackslash r' with a newline`() throws {
                 let output = try Process.Spawn.run(
                     Process.Spawn.Configuration(
@@ -25,7 +26,7 @@
                 #expect(text == "hello\r\n")
             }
 
-            @Test(.timeLimit(.minutes(1)))
+            @Test(.hang)
             func `cmd.exe /C 'echo err 1>&2' → captured stderr is 'err backslash r' with a newline`() throws {
                 let output = try Process.Spawn.run(
                     Process.Spawn.Configuration(
@@ -43,7 +44,7 @@
                 #expect(text == "err \r\n")
             }
 
-            @Test(.timeLimit(.minutes(1)))
+            @Test(.hang)
             func `powershell.exe Write-Output 'out' + Write-Error 'err' → both captured`() throws {
                 let output = try Process.Spawn.run(
                     Process.Spawn.Configuration(
@@ -67,7 +68,7 @@
                 #expect(errText.contains("err"))
             }
 
-            @Test(.timeLimit(.minutes(1)))
+            @Test(.hang)
             func `cmd.exe /C 'echo %CD%' with directory: 'C:backslash Windows' → cwd is C:backslash Windows`() throws {
                 let output = try Process.Spawn.run(
                     Process.Spawn.Configuration(
@@ -86,7 +87,7 @@
                 #expect(text.lowercased() == "c:\\windows", "got: \(text)")
             }
 
-            @Test(.timeLimit(.minutes(1)))
+            @Test(.hang)
             func `stdin: .pipe is rejected with streamPolicyUnsupported (v2)`() throws {
                 do throws(Process.Error) {
                     _ = try Process.Spawn.run(
@@ -103,7 +104,7 @@
                 }
             }
 
-            @Test(.timeLimit(.minutes(1)))
+            @Test(.hang)
             func `spawn() rejects .pipe streams (run() is the v2 entry point)`() throws {
                 do throws(Process.Error) {
                     _ = try Process.Spawn.spawn(
@@ -119,7 +120,7 @@
                 }
             }
 
-            @Test(.timeLimit(.minutes(1)))
+            @Test(.hang)
             func `spawn() rejects non-nil directory`() throws {
                 let directory = try Path::Path(validating: "C:\\Windows")
                 do throws(Process.Error) {

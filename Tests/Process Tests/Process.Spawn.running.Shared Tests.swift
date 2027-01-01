@@ -7,6 +7,7 @@
     import Process_Current
     import Stream
     import Stream_Test_Support
+    import Standard_Library_Extensions_Test_Support
     import Testing
     #if !os(Windows)
         import ISO_9945_Kernel_Process
@@ -142,7 +143,7 @@
     }
 
     extension `Process.Spawn.running.Shared Tests` {
-        @Test(.timeLimit(.minutes(2)))
+        @Test(.hang)
         func `the scope reaps a child whose body never reads what it writes without end`() async throws {
             let finished = try await Process.Spawn.running(Self.endless) { child throws(Boom) in child.id }
             #expect(finished.status == Self.ended)
@@ -164,7 +165,7 @@
             #expect(!finished.expired)
         }
 
-        @Test(.timeLimit(.minutes(2)))
+        @Test(.hang)
         func `a body that throws ends and reaps the child, and its error comes out`() async throws {
             var id: ID?
             do throws(Either<Process.Error, Boom>) {
@@ -179,7 +180,7 @@
             #expect(Self.reaped(try #require(id)))
         }
 
-        @Test(.timeLimit(.minutes(2)))
+        @Test(.hang)
         func `cancellation in the middle ends and reaps the child`() async throws {
             let (ids, started) = AsyncStream.makeStream(of: ID.self)
             let sleeper = Self.sleeper
@@ -201,7 +202,7 @@
             #expect(Self.reaped(id))
         }
 
-        @Test(.timeLimit(.minutes(2)))
+        @Test(.hang)
         func `more than a pipe holds goes to stdin and comes back on stdout, and an early close ends the input`() async throws {
             let sent = Stream.Laws.pattern(4_194_304)
             let finished = try await Process.Spawn.running(Self.copier) { child throws in
@@ -219,7 +220,7 @@
             #expect(finished.status == .exited(code: 0))
         }
 
-        @Test(.timeLimit(.minutes(2)))
+        @Test(.hang)
         func `stdout and stderr are read each on its own`() async throws {
             let finished = try await Process.Spawn.running(Self.both) { child throws in
                 var output = child.output.take()!
@@ -235,7 +236,7 @@
             #expect(finished.status == .exited(code: 0))
         }
 
-        @Test(.timeLimit(.minutes(5)))
+        @Test(.hang, .bug("https://github.com/rule-codes/Issues/issues/421"))
         func `many children run at once, and leave nothing open behind`() async throws {
             let brief = Self.brief
             @Sendable func run() async throws {
@@ -250,7 +251,7 @@
             while try Self.open() >= before + 150 { try await Task.sleep(for: .milliseconds(100)) }
         }
 
-        @Test(.timeLimit(.minutes(1)))
+        @Test(.hang)
         func `bytes as stdin and a limit are refused`() async {
             let executable = Self.both.executable
             for configuration in [

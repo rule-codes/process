@@ -1,4 +1,5 @@
 #if os(Windows)
+    import Standard_Library_Extensions_Test_Support
     import Testing
     import Windows_Kernel_Process
     import WinSDK
@@ -56,7 +57,7 @@
         }
 
         @Test(
-            .timeLimit(.minutes(2)),
+            .hang,
             arguments: [
                 Microsoft.Windows32.Kernel.Process.Spawn.Console.new, .windowless,
             ]

@@ -1,12 +1,13 @@
 #if !os(Windows)
 
     import ISO_9945_Kernel_Process
+    import Standard_Library_Extensions_Test_Support
     import Testing
     @testable import Process
 
     @Suite
     struct `Process.Spawn.Abandon Tests` {
-        @Test(.timeLimit(.minutes(1)))
+        @Test(.hang)
         func `is killed and reaped`() throws(Process.Error) {
             let configuration = Process.Spawn.Configuration(executable: "/bin/sleep", arguments: ["30"])
             var wiring = try Process.Spawn.Wiring(configuration, collecting: false)

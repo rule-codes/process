@@ -1,5 +1,6 @@
 #if !os(Windows)
 
+    import Standard_Library_Extensions_Test_Support
     import Testing
     @testable import Process
 
@@ -7,7 +8,7 @@
         @Suite
         struct V3 {
 
-            @Test(.timeLimit(.minutes(1)))
+            @Test(.hang)
             func `256 KiB stderr does not deadlock (v2 would hang)`() throws {
 
                 let output = try Process.Spawn.run(
@@ -34,7 +35,7 @@
                 )
             }
 
-            @Test(.timeLimit(.minutes(1)))
+            @Test(.hang)
             func `256 KiB stdout does not deadlock`() throws {
                 let output = try Process.Spawn.run(
                     Process.Spawn.Configuration(
@@ -57,7 +58,7 @@
                 #expect(Swift.String(decoding: stderrBytes, as: UTF8.self) == "err\n")
             }
 
-            @Test(.timeLimit(.minutes(1)))
+            @Test(.hang)
             func `128 KiB on both pipes does not deadlock`() throws {
                 let output = try Process.Spawn.run(
                     Process.Spawn.Configuration(
@@ -87,10 +88,9 @@
             }
 
             @Test(
-                .timeLimit(.minutes(1))
+                .hang
             )
             func `timeout fires: sleep 30 with 1s timeout → .signaled(SIGTERM)`() throws {
-                let started = ContinuousClock().now
                 let output = try Process.Spawn.run(
                     Process.Spawn.Configuration(
                         executable: "/bin/sleep",
@@ -98,7 +98,6 @@
                         timeout: .seconds(1)
                     )
                 )
-                let elapsed = ContinuousClock().now - started
 
                 guard case .signaled(let signal) = output.status else {
                     Issue.record("expected .signaled, got \(output.status)")
@@ -106,12 +105,10 @@
                 }
                 #expect(signal == 15, "expected SIGTERM (15), got \(signal)")
                 #expect(output.expired)
-
-                #expect(elapsed < .seconds(5), "elapsed: \(elapsed)")
             }
 
             @Test(
-                .timeLimit(.minutes(1))
+                .hang
             )
             func `timeout does not fire when child is fast`() throws {
                 let output = try Process.Spawn.run(
@@ -126,10 +123,9 @@
             }
 
             @Test(
-                .timeLimit(.minutes(1))
+                .hang
             )
             func `timeout fires while pipes are armed`() throws {
-                let started = ContinuousClock().now
                 let output = try Process.Spawn.run(
                     Process.Spawn.Configuration(
                         executable: "/bin/sleep",
@@ -139,7 +135,6 @@
                         timeout: .seconds(1)
                     )
                 )
-                let elapsed = ContinuousClock().now - started
 
                 guard case .signaled(let signal) = output.status else {
                     Issue.record("expected .signaled, got \(output.status)")
@@ -147,17 +142,15 @@
                 }
                 #expect(signal == 15)
                 #expect(output.expired)
-                #expect(elapsed < .seconds(5))
 
                 #expect(output.stdout != nil)
                 #expect(output.stderr != nil)
             }
 
             @Test(
-                .timeLimit(.minutes(1))
+                .hang
             )
             func `partial capture survives the timeout kill`() throws {
-                let started = ContinuousClock().now
                 let output = try Process.Spawn.run(
                     Process.Spawn.Configuration(
                         executable: "/usr/bin/yes",
@@ -167,7 +160,6 @@
                         timeout: .seconds(1)
                     )
                 )
-                let elapsed = ContinuousClock().now - started
 
                 guard case .signaled(let signal) = output.status else {
                     Issue.record("expected .signaled, got \(output.status)")
@@ -175,8 +167,6 @@
                 }
                 #expect(signal == 15)
                 #expect(output.expired)
-
-                #expect(elapsed < .seconds(5), "elapsed: \(elapsed)")
 
                 let bytes = try #require(output.stdout)
                 let text = Swift.String(decoding: bytes, as: UTF8.self)
@@ -188,21 +178,19 @@
             }
 
             @Test(
-                .timeLimit(.minutes(1))
+                .hang
             )
             func `timeout kills only the direct child, so a grandchild holding the pipe delays the return`()
                 throws
             {
-                let started = ContinuousClock().now
                 let output = try Process.Spawn.run(
                     Process.Spawn.Configuration(
                         executable: "/bin/sh",
-                        arguments: ["-c", "sleep 2 & exec sleep 30"],
+                        arguments: ["-c", "(sleep 2; echo late) & exec sleep 30"],
                         stdout: .pipe,
                         timeout: .milliseconds(200)
                     )
                 )
-                let elapsed = ContinuousClock().now - started
 
                 guard case .signaled(let signal) = output.status else {
                     Issue.record("expected .signaled, got \(output.status)")
@@ -210,11 +198,10 @@
                 }
                 #expect(signal == 15)
                 #expect(output.expired)
-                #expect(elapsed >= .milliseconds(1500), "elapsed: \(elapsed)")
-                #expect(elapsed < .seconds(10), "elapsed: \(elapsed)")
+                #expect(Swift.String(decoding: output.stdout ?? [], as: UTF8.self) == "late\n")
             }
 
-            @Test(.timeLimit(.minutes(1)))
+            @Test(.hang)
             func `nil timeout preserves indefinite-wait behavior`() throws {
                 let configuration = Process.Spawn.Configuration(
                     executable: "/usr/bin/true"

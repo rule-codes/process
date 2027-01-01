@@ -1,11 +1,12 @@
 #if os(Windows)
 
+    import Standard_Library_Extensions_Test_Support
     import Testing
     @testable import Process
 
     extension Process.Spawn.Test {
 
-        @Test(.timeLimit(.minutes(1)))
+        @Test(.hang)
         func `stderr larger than the pipe buffer before any stdout completes with both streams`() throws {
             let line = "stderr-line-padding-0123456789-0123456789-0123456789"
             let output = try Process.Spawn.run(

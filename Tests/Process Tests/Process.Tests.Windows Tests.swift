@@ -1,12 +1,13 @@
 #if os(Windows)
 
+    import Standard_Library_Extensions_Test_Support
     import Testing
     @testable import Process
 
     extension Process.Spawn.Test {
         @Suite
         struct Windows {
-            @Test(.timeLimit(.minutes(1)))
+            @Test(.hang)
             func `Spawning cmd.exe /C 'exit 0' returns exit code 0`() throws {
                 let output = try Process.Spawn.run(
                     Process.Spawn.Configuration(
@@ -19,7 +20,7 @@
                 #expect(output.stderr == nil)
             }
 
-            @Test(.timeLimit(.minutes(1)))
+            @Test(.hang)
             func `Spawning cmd.exe /C 'exit 1' returns exit code 1`() throws {
                 let output = try Process.Spawn.run(
                     Process.Spawn.Configuration(
@@ -30,7 +31,7 @@
                 #expect(output.status == .exited(code: 1))
             }
 
-            @Test(.timeLimit(.minutes(1)))
+            @Test(.hang)
             func `Spawning cmd.exe with explicit environment yields exit 0`() throws {
                 let output = try Process.Spawn.run(
                     Process.Spawn.Configuration(
@@ -42,7 +43,7 @@
                 #expect(output.status == .exited(code: 0))
             }
 
-            @Test(.timeLimit(.minutes(1)))
+            @Test(.hang)
             func `Spawning a non-existent executable surfaces a typed spawn error`() throws {
                 do throws(Process.Error) {
                     _ = try Process.Spawn.run(

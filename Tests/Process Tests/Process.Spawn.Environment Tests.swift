@@ -1,9 +1,10 @@
 #if !os(Windows)
 
+    import Standard_Library_Extensions_Test_Support
     import Testing
     @testable import Process
 
-    @Suite(.timeLimit(.minutes(1)))
+    @Suite(.hang)
     struct `Process.Spawn.Environment Tests` {
         @Test
         func `is written as name=value entries in name order`() {

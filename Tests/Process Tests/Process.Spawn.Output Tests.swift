@@ -1,6 +1,7 @@
 #if IO && !os(Windows)
 
     import ISO_9945_Kernel_Process
+    import Standard_Library_Extensions_Test_Support
     import Testing
     import Process
 
@@ -34,15 +35,18 @@
         }
 
         static func cancelled(
-            _ configuration: Process.Spawn.Configuration,
-            after delay: Swift.Duration = .milliseconds(700)
-        ) async throws -> Swift.Duration {
-            let task = Task { () async throws in try await Process.Spawn.output(of: configuration) }
-            try await Task.sleep(for: delay)
-            let started = ContinuousClock.now
+            _ script: Swift.String,
+            ready directory: Swift.String,
+            grace: Swift.Duration = .seconds(20),
+            group: Process.Spawn.Group = .inherited
+        ) async throws {
+            let made = try await Process.Spawn.output(of: configuration("mkfifo \(directory)/ready"))
+            try #require(made.succeeded)
+            let running = configuration(script, grace: grace, group: group)
+            let task = Task { () async throws in try await Process.Spawn.output(of: running) }
+            _ = try await Process.Spawn.output(of: configuration("cat \(directory)/ready"))
             task.cancel()
             await #expect(throws: Process.Error.cancelled) { try await task.value }
-            return ContinuousClock.now - started
         }
 
         static func marked(_ body: (Swift.String) async throws -> Void) async throws {
@@ -60,7 +64,7 @@
             try result.get()
         }
 
-        @Test(.timeLimit(.minutes(1)))
+        @Test(.hang)
         func `both streams and the exit code arrive`() async throws {
             let output = try await Process.Spawn.output(of: Self.configuration("echo out; echo err >&2; exit 6"))
             #expect(output.status == .exited(code: 6))
@@ -69,7 +73,7 @@
             #expect(!output.expired)
         }
 
-        @Test(.timeLimit(.minutes(1)))
+        @Test(.hang)
         func `more than a pipe holds arrives on both streams`() async throws {
             let output = try await Process.Spawn.output(
                 of: Self.configuration("head -c 500000 /dev/zero; head -c 400000 /dev/zero >&2")
@@ -78,13 +82,13 @@
             #expect(output.stderr?.count == 400_000)
         }
 
-        @Test(.timeLimit(.minutes(1)))
+        @Test(.hang)
         func `inherited streams are not captured`() async throws {
             let output = try await Process.Spawn.output(of: .init(executable: "/usr/bin/true"))
             #expect(output == Process.Output(status: .exited(code: 0)))
         }
 
-        @Test(.timeLimit(.minutes(1)))
+        @Test(.hang)
         func `many run at once`() async throws {
             try await withThrowingTaskGroup(of: Swift.String.self) { group in
                 for index in 0..<24 {
@@ -98,16 +102,15 @@
             }
         }
 
-        @Test(.timeLimit(.minutes(1)))
+        @Test(.hang)
         func `cancellation gives the child its grace period and waits for it`() async throws {
             try await Self.marked { directory in
-                let elapsed = try await Self.cancelled(
-                    Self.configuration(
-                        "echo $$ > \(directory)/id; trap 'sleep 0.5; echo cleaned > \(directory)/end; exit 0' TERM; while :; do sleep 0.1; done"
-                    )
+                try await Self.cancelled(
+                    "echo $$ > \(directory)/id; trap 'sleep 0.5; echo cleaned > \(directory)/end; exit 0' TERM; "
+                        + ": > \(directory)/ready; while :; do sleep 0.1; done",
+                    ready: directory,
+                    grace: .seconds(3600)
                 )
-                #expect(elapsed >= .milliseconds(400))
-                #expect(elapsed < .seconds(15))
                 let output = try await Process.Spawn.output(
                     of: Self.configuration("cat \(directory)/end; kill -0 $(cat \(directory)/id) 2>/dev/null || echo gone")
                 )
@@ -115,27 +118,39 @@
             }
         }
 
-        @Test(.timeLimit(.minutes(1)))
+        @Test(.hang)
         func `cancellation kills a child that ignores the terminate signal after the grace period`() async throws {
-            let elapsed = try await Self.cancelled(Self.configuration(Self.deaf, grace: .seconds(1)))
-            #expect(elapsed >= .milliseconds(900))
-            #expect(elapsed < .seconds(15))
+            try await Self.marked { directory in
+                try await Self.cancelled(
+                    "trap 'sleep 0.5; echo cleaned > \(directory)/end' TERM; : > \(directory)/ready; while :; do sleep 0.1; done",
+                    ready: directory,
+                    grace: .seconds(3)
+                )
+                let output = try await Process.Spawn.output(of: Self.configuration("cat \(directory)/end"))
+                #expect(Self.text(output.stdout) == "cleaned\n")
+            }
         }
 
-        @Test(.timeLimit(.minutes(1)))
+        @Test(.hang)
         func `cancellation returns though a grandchild outside the group holds the pipe`() async throws {
-            let elapsed = try await Self.cancelled(Self.configuration("sleep 30 & exec sleep 40"))
-            #expect(elapsed < .seconds(15))
+            try await Self.marked { directory in
+                try await Self.cancelled(
+                    "sleep 3600 & echo $! > \(directory)/id; : > \(directory)/ready; exec sleep 40",
+                    ready: directory
+                )
+                let output = try await Process.Spawn.output(of: Self.configuration("kill $(cat \(directory)/id)"))
+                #expect(output.succeeded)
+            }
         }
 
-        @Test(.timeLimit(.minutes(1)))
+        @Test(.hang)
         func `cancellation ends the whole group`() async throws {
             try await Self.marked { directory in
-                _ = try await Self.cancelled(
-                    Self.configuration(
-                        "sh -c 'trap : TERM; while :; do echo beat >> \(directory)/beats; sleep 0.1; done' & exec sleep 40",
-                        group: .own
-                    )
+                try await Self.cancelled(
+                    "sh -c 'trap : TERM; echo beat >> \(directory)/beats; : > \(directory)/ready; "
+                        + "while :; do echo beat >> \(directory)/beats; sleep 0.1; done' & exec sleep 40",
+                    ready: directory,
+                    group: .own
                 )
                 let output = try await Process.Spawn.output(
                     of: Self.configuration(
@@ -146,7 +161,7 @@
             }
         }
 
-        @Test(.timeLimit(.minutes(1)))
+        @Test(.hang)
         func `a task that is already cancelled starts nothing`() async throws {
             try await Self.marked { directory in
                 let task = Task { () async throws in
@@ -159,7 +174,7 @@
             }
         }
 
-        @Test(.timeLimit(.minutes(1)))
+        @Test(.hang)
         func `a timeout returns what was captured and does not throw`() async throws {
             let output = try await Process.Spawn.output(
                 of: Self.configuration("echo before; exec sleep 30", timeout: .milliseconds(700))
@@ -169,7 +184,7 @@
             #expect(Self.text(output.stdout) == "before\n")
         }
 
-        @Test(.timeLimit(.minutes(1)))
+        @Test(.hang)
         func `a timeout kills a child that ignores the terminate signal`() async throws {
             let output = try await Process.Spawn.output(
                 of: Self.configuration(Self.deaf, timeout: .milliseconds(500), grace: .milliseconds(500))
@@ -178,7 +193,7 @@
             #expect(output.expired)
         }
 
-        @Test(.timeLimit(.minutes(1)))
+        @Test(.hang, .bug("https://github.com/rule-codes/Issues/issues/421"))
         func `cancelling the async wait of a handle stops and reaps the child`() async throws {
             let (ids, started) = AsyncStream.makeStream(of: ISO.`9945`.Kernel.Process.ID.self)
             let task = Task { () async throws -> Process.Status in

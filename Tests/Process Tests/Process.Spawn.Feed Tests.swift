@@ -2,6 +2,7 @@
 
     @_spi(Syscall) import ISO_9945
     import ISO_9945_C_Library
+    import Standard_Library_Extensions_Test_Support
     import Testing
 
     @testable import Process
@@ -47,7 +48,7 @@
         }
 
         #if os(Linux)
-            @Test(.timeLimit(.minutes(1)))
+            @Test(.hang)
             func `a thread the system has no room for is a capture failure`() async {
                 await #expect(processExitsWith: .success) {
                     let feed = Process.Spawn.Feed([1], into: .invalid)

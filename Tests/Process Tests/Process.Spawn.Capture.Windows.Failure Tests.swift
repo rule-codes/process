@@ -1,4 +1,5 @@
 #if os(Windows)
+    import Standard_Library_Extensions_Test_Support
     import Testing
     import Synchronization
     import Windows_Kernel_Process
@@ -11,7 +12,7 @@
             let result = Mutex<Result<Process.Status, Process.Error>?>(nil)
         }
 
-        @Test(.timeLimit(.minutes(1)))
+        @Test(.hang)
         func `reader creation failure cancels and waits the owned root`() throws(Process.Error) {
             let waited = Observation()
             var hooks = Process.Spawn.Capture.Hooks()
@@ -22,30 +23,28 @@
                 let result = Result<Process.Status, Process.Error>(catching: outcome)
                 waited.result.withLock { $0 = result }
             }
-            let started = ContinuousClock().now
             do throws(Process.Error) {
                 _ = try Process.Spawn.capture(
                     .init(
                         executable: #"C:\Windows\System32\cmd.exe"#,
-                        arguments: ["/D", "/C", "ping -n 7 127.0.0.1 >nul"],
+                        arguments: ["/D", "/C", "ping -n 3600 127.0.0.1 >nul"],
                         stdout: .pipe,
                         stderr: .pipe
                     ),
-                    timeout: .seconds(20),
+                    timeout: .seconds(3600),
                     hooks: hooks
                 )
                 Issue.record("Expected the controlled reader creation failure")
             } catch {
                 #expect(error == .capture(.win32(8)))
             }
-            #expect(ContinuousClock().now - started < .seconds(3))
             if case .success = waited.result.withLock({ $0 }) {
             } else {
                 Issue.record("The owned root was not waited after reader creation failed")
             }
         }
 
-        @Test(.timeLimit(.minutes(1)))
+        @Test(.hang)
         func `failed stdout cancels before joining the live stderr reader`() throws(Process.Error) {
             let ready = try Process.Spawn.Deadline.Test.Gate()
             let waited = Observation()
@@ -65,30 +64,28 @@
                 let result = Result<Process.Status, Process.Error>(catching: outcome)
                 waited.result.withLock { $0 = result }
             }
-            let started = ContinuousClock().now
             do throws(Process.Error) {
                 _ = try Process.Spawn.capture(
                     .init(
                         executable: #"C:\Windows\System32\cmd.exe"#,
-                        arguments: ["/D", "/C", "ping -n 7 127.0.0.1 >nul"],
+                        arguments: ["/D", "/C", "ping -n 3600 127.0.0.1 >nul"],
                         stdout: .pipe,
                         stderr: .pipe
                     ),
-                    timeout: .seconds(20),
+                    timeout: .seconds(3600),
                     hooks: hooks
                 )
                 Issue.record("Expected the controlled stdout failure")
             } catch {
                 #expect(error == .capture(.win32(6)))
             }
-            #expect(ContinuousClock().now - started < .seconds(3))
             if case .success = waited.result.withLock({ $0 }) {
             } else {
                 Issue.record("The owned root was not waited after stdout failed")
             }
         }
 
-        @Test(.timeLimit(.minutes(1)), arguments: [Streams.stdout, .stderr])
+        @Test(.hang, arguments: [Streams.stdout, .stderr])
         func `single pipe failure waits the owned root`(_ stream: Streams) throws(Process.Error) {
             let waited = Observation()
             var hooks = Process.Spawn.Capture.Hooks()
@@ -97,30 +94,28 @@
                 let result = Result<Process.Status, Process.Error>(catching: outcome)
                 waited.result.withLock { $0 = result }
             }
-            let started = ContinuousClock().now
             do throws(Process.Error) {
                 _ = try Process.Spawn.capture(
                     .init(
                         executable: #"C:\Windows\System32\cmd.exe"#,
-                        arguments: ["/D", "/C", "ping -n 7 127.0.0.1 >nul"],
+                        arguments: ["/D", "/C", "ping -n 3600 127.0.0.1 >nul"],
                         stdout: stream.output,
                         stderr: stream.error
                     ),
-                    timeout: .seconds(20),
+                    timeout: .seconds(3600),
                     hooks: hooks
                 )
                 Issue.record("Expected the controlled pipe failure")
             } catch {
                 #expect(error == .capture(.win32(6)))
             }
-            #expect(ContinuousClock().now - started < .seconds(3))
             if case .success = waited.result.withLock({ $0 }) {
             } else {
                 Issue.record("The owned root was not waited after the pipe failed")
             }
         }
 
-        @Test(.timeLimit(.minutes(1)))
+        @Test(.hang)
         func `termination failure closes the owned job and releases both readers`() throws(Process
             .Error)
         {
@@ -131,12 +126,11 @@
                 let result = Result<Process.Status, Process.Error>(catching: outcome)
                 waited.result.withLock { $0 = result }
             }
-            let started = ContinuousClock().now
             do throws(Process.Error) {
                 _ = try Process.Spawn.capture(
                     .init(
                         executable: #"C:\Windows\System32\cmd.exe"#,
-                        arguments: ["/D", "/C", "ping -n 7 127.0.0.1 >nul"],
+                        arguments: ["/D", "/C", "ping -n 3600 127.0.0.1 >nul"],
                         stdout: .pipe,
                         stderr: .pipe
                     ),
@@ -147,7 +141,6 @@
             } catch {
                 #expect(error == .capture(.win32(5)))
             }
-            #expect(ContinuousClock().now - started < .seconds(3))
             if case .success = waited.result.withLock({ $0 }) {
             } else {
                 Issue.record("The owned root was not waited after job closure")

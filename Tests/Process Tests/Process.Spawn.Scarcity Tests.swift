@@ -5,12 +5,13 @@
     import ISO_9945_Kernel_Process
     import Path
     import Process_Current
+    import Standard_Library_Extensions_Test_Support
     import Testing
     import Thread_Event_Stream
     import Synchronization
     @testable import Process
 
-    @Suite(.timeLimit(.minutes(2)))
+    @Suite(.hang)
     struct `Process.Spawn.Scarcity Tests` {
         static func cat(limit: Cardinal? = 100, stdin: Process.Stream = .bytes([1, 2])) throws -> Process.Spawn.Configuration {
             .init(

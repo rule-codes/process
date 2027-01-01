@@ -2,11 +2,13 @@
 
     @testable import Process
     @testable import Process_Current
+    import Clock_Concurrency
     import Synchronization
+    import Standard_Library_Extensions_Test_Support
     import Testing
     import Thread
 
-    @Suite(.serialized, .timeLimit(.minutes(1)))
+    @Suite(.serialized, .hang)
     struct `Process.Watch Tests` {
         final class Lines: Sendable {
             // SAFETY: a lock, because the watch thread writes lines while no executor runs tasks.
@@ -319,7 +321,7 @@
                 signal.yield()
             })
             let report = Task {
-                await watch.report(every: .seconds(60), clock: ContinuousClock(), adding: { "nothing lost" })
+                await watch.report(every: .seconds(60), clock: Clock.Test(), adding: { "nothing lost" })
             }
             for await _ in written { break }
             report.cancel()
@@ -329,11 +331,13 @@
         }
 
         struct Ending: Swift.Clock {
-            var now: ContinuousClock.Instant { ContinuousClock.now }
+            let clock = Clock.Test()
+
+            var now: Clock.Test.Instant { clock.now }
 
             var minimumResolution: Swift.Duration { .zero }
 
-            func sleep(until deadline: ContinuousClock.Instant, tolerance: Swift.Duration?) async throws {
+            func sleep(until deadline: Clock.Test.Instant, tolerance: Swift.Duration?) async throws {
                 unsafe withUnsafeCurrentTask { unsafe $0?.cancel() }
             }
         }
@@ -355,7 +359,7 @@
                 signal.yield()
             })
             let report = Task {
-                await watch.report(every: .seconds(60), clock: ContinuousClock())
+                await watch.report(every: .seconds(60), clock: Clock.Test())
             }
             for await _ in written { break }
             report.cancel()

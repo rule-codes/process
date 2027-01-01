@@ -74,7 +74,7 @@ struct `Process.Usage.Total Tests` {
             }
         }
 
-        @Test
+        @Test(.bug("https://github.com/rule-codes/Issues/issues/421"))
         func `waiting raises the voluntary switches`() throws {
             let before = try #require(Total.current)
             #expect(usleep(2_000) == 0)

@@ -1,6 +1,7 @@
 #if !os(Windows)
 
     import Path
+    import Standard_Library_Extensions_Test_Support
     import Testing
     @testable import Process
 
@@ -8,7 +9,7 @@
         @Suite
         struct Test {
 
-            @Test(.timeLimit(.minutes(1)))
+            @Test(.hang)
             func `echo hello → captured stdout is 'hello' with a newline`() throws {
                 let output = try Process.Spawn.run(
                     Process.Spawn.Configuration(
@@ -25,7 +26,7 @@
                 #expect(text == "hello\n")
             }
 
-            @Test(.timeLimit(.minutes(1)))
+            @Test(.hang)
             func `sh -c 'echo err >&2' → captured stderr is 'err' with a newline`() throws {
                 let output = try Process.Spawn.run(
                     Process.Spawn.Configuration(
@@ -42,7 +43,7 @@
                 #expect(text == "err\n")
             }
 
-            @Test(.timeLimit(.minutes(1)))
+            @Test(.hang)
             func `sh -c '… stdout … stderr …' → both captured`() throws {
                 let output = try Process.Spawn.run(
                     Process.Spawn.Configuration(
@@ -60,7 +61,7 @@
                 #expect(Swift.String(decoding: errBytes, as: UTF8.self) == "err\n")
             }
 
-            @Test(.timeLimit(.minutes(1)))
+            @Test(.hang)
             func `pwd with directory: '/tmp' → child cwd is /tmp`() throws {
                 let output = try Process.Spawn.run(
                     Process.Spawn.Configuration(
@@ -78,7 +79,7 @@
                 #expect(text == "/tmp" || text == "/private/tmp", "got: \(text)")
             }
 
-            @Test(.timeLimit(.minutes(1)))
+            @Test(.hang)
             func `stdin: .pipe is rejected with streamPolicyUnsupported (v2)`() throws {
                 do throws(Process.Error) {
                     _ = try Process.Spawn.run(
@@ -94,7 +95,7 @@
                 }
             }
 
-            @Test(.timeLimit(.minutes(1)))
+            @Test(.hang)
             func `spawn() rejects .pipe streams (run() is the v2 entry point)`() throws {
                 do throws(Process.Error) {
                     _ = try Process.Spawn.spawn(

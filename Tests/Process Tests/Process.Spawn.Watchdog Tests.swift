@@ -1,12 +1,13 @@
 #if !os(Windows)
 
+    import Standard_Library_Extensions_Test_Support
     import Testing
     @testable import Process
     #if IO
         import Clock_Concurrency
     #endif
 
-    @Suite(.timeLimit(.minutes(1)))
+    @Suite(.hang)
     struct `Process.Spawn.Watchdog Tests` {
         static let endless: [Swift.Duration] = [.seconds(Swift.Int64.max), .seconds(Swift.Int64.max) * 4]
 

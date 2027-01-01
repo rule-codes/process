@@ -3,6 +3,7 @@
     import ISO_9945_Kernel_Process
     import Path
     import Process
+    import Standard_Library_Extensions_Test_Support
     import Testing
 
     extension Process.Spawn {
@@ -46,7 +47,7 @@
             [try Process.Spawn.run(configuration), try await Process.Spawn.output(of: configuration)]
         }
 
-        @Test(.timeLimit(.minutes(1)))
+        @Test(.hang)
         func `the null device serves each stream`() async throws {
             for output in try await Self.both(Self.shell("cat; echo done", stdin: .null)) {
                 #expect(Self.text(output.stdout) == "done\n")
@@ -61,7 +62,7 @@
             }
         }
 
-        @Test(.timeLimit(.minutes(1)))
+        @Test(.hang)
         func `a lent descriptor serves each stream and stays open`() async throws {
             try await Outputs.marked { try await Self.lend(in: $0) }
         }
@@ -99,7 +100,7 @@
             withExtendedLifetime((input, output, diagnostics)) {}
         }
 
-        @Test(.timeLimit(.minutes(1)))
+        @Test(.hang)
         func `a file by path serves each stream in its mode`() async throws {
             try await Outputs.marked { directory in
                 _ = try Process.Spawn.run(Self.shell("echo from-file > \(directory)/in; echo old-old-old > \(directory)/out"))
@@ -118,7 +119,7 @@
             }
         }
 
-        @Test(.timeLimit(.minutes(1)))
+        @Test(.hang)
         func `standard error joined to standard output keeps the order of writing`() async throws {
             let script = "i=0; while [ $i -lt 200 ]; do echo o$i; echo e$i >&2; i=$((i+1)); done"
             let expected = (0..<200).map { "o\($0)\ne\($0)\n" }.joined()
@@ -134,7 +135,7 @@
             }
         }
 
-        @Test(.timeLimit(.minutes(1)))
+        @Test(.hang)
         func `more bytes than a pipe holds go in while as many come out`() async throws {
             let bytes = (0..<4_000_000).map { UInt8(truncatingIfNeeded: $0) }
             for output in try await Self.both(Self.shell("tee /dev/stderr", stdin: .bytes(bytes))) {
@@ -143,7 +144,7 @@
             }
         }
 
-        @Test(.timeLimit(.minutes(1)))
+        @Test(.hang)
         func `a child that stops reading early is no failure`() async throws {
             let bytes = [UInt8](repeating: 7, count: 4_000_000)
             for output in try await Self.both(Self.shell("head -c 3", stdin: .bytes(bytes))) {
@@ -155,7 +156,7 @@
             }
         }
 
-        @Test(.timeLimit(.minutes(1)))
+        @Test(.hang)
         func `a child that writes without end meets the limit`() async throws {
             for output in try await Self.both(Self.shell("exec yes", limit: 1000)) {
                 #expect(output.overflowed == .stdout)
@@ -172,7 +173,7 @@
             }
         }
 
-        @Test(.timeLimit(.minutes(1)))
+        @Test(.hang)
         func `a child that writes on while it ends is read to its end, past the limit`() async throws {
             let script = "trap 'head -c 300000 /dev/zero; exit 3' TERM; head -c 2000 /dev/zero; while :; do sleep 0.05; done"
             for output in try await Self.both(Self.shell(script, limit: 1000)) {
@@ -186,15 +187,13 @@
             }
         }
 
-        @Test(.timeLimit(.minutes(1)))
+        @Test(.hang)
         func `a child that passes the limit once and then is quiet is ended`() throws {
-            let started = ContinuousClock.now
             let output = try Process.Spawn.run(Self.shell("head -c 2000 /dev/zero; exec sleep 30", limit: 1000))
             #expect(output.status == .signaled(signal: 15))
-            #expect(ContinuousClock.now - started < .seconds(25))
         }
 
-        @Test(.timeLimit(.minutes(1)))
+        @Test(.hang)
         func `a limit needs no captured stream, and one that is not met holds nothing back`() async throws {
             for output in try await Self.both(Self.shell("true", stdout: .inherit, stderr: .inherit, limit: 1)) {
                 #expect(output.succeeded)
@@ -206,18 +205,21 @@
             }
         }
 
-        @Test(.timeLimit(.minutes(1)))
-        func `a run past its limit does not wait for a grandchild that holds the pipes`() throws {
-            let started = ContinuousClock.now
-            for script in ["exec yes >&2", "exec yes", "yes >&2 & exec yes"] {
-                let output = try Process.Spawn.run(Self.shell("sleep 30 & \(script)", limit: 1000))
-                #expect(!output.overflowed.isEmpty)
-                #expect(!output.succeeded)
+        @Test(.hang)
+        func `a run past its limit does not wait for a grandchild that holds the pipes`() async throws {
+            try await Outputs.marked { directory in
+                for script in ["exec yes >&2", "exec yes", "yes >&2 & exec yes"] {
+                    let output = try Process.Spawn.run(
+                        Self.shell("sleep 3600 & echo $! > \(directory)/id; \(script)", limit: 1000)
+                    )
+                    #expect(!output.overflowed.isEmpty)
+                    #expect(!output.succeeded)
+                    #expect(try Process.Spawn.run(Self.shell("kill $(cat \(directory)/id)")).succeeded)
+                }
             }
-            #expect(ContinuousClock.now - started < .seconds(25))
         }
 
-        @Test(.timeLimit(.minutes(1)))
+        @Test(.hang)
         func `a stream that holds exactly the limit has not passed it`() async throws {
             for output in try await Self.both(Self.shell("head -c 1000 /dev/zero", limit: 1000)) {
                 #expect(output.overflowed.isEmpty)
@@ -226,7 +228,7 @@
             }
         }
 
-        @Test(.timeLimit(.minutes(1)))
+        @Test(.hang)
         func `spawn takes every stream that needs no reader`() async throws {
             try await Outputs.marked { directory in
                 let log = Process.Stream.file(try Self.file(directory, "log"), .write)
@@ -240,7 +242,7 @@
             }
         }
 
-        @Test(.timeLimit(.minutes(1)))
+        @Test(.hang)
         func `spawn starts the child in its directory`() throws {
             let handle = try Process.Spawn.spawn(
                 .init(executable: "/bin/sh", arguments: ["-c", #"test "$(pwd)" = /usr"#], directory: try Path::Path(validating: "/usr"))
@@ -248,7 +250,7 @@
             #expect(try handle.wait() == .exited(code: 0))
         }
 
-        @Test(.timeLimit(.minutes(1)))
+        @Test(.hang)
         func `a case a stream cannot take is refused`() {
             for configuration in [
                 Self.shell("true", stdin: .stdout),
@@ -260,7 +262,7 @@
             }
         }
 
-        @Test(.timeLimit(.minutes(1)))
+        @Test(.hang)
         func `no descriptor is left open in the parent or the child`() async throws {
             try await Outputs.marked { directory in
                 let log = Process.Stream.file(try Self.file(directory, "log"), .write)

@@ -1,16 +1,18 @@
 #if IO && os(Linux)
 
+    import Clock_Concurrency
     import Either
     @_spi(Syscall) import ISO_9945
     import ISO_9945_C_Library
     import ISO_9945_Kernel_Process
     import Process_Current
+    import Standard_Library_Extensions_Test_Support
     import Testing
     import Thread_Event_Stream
     import Synchronization
     @testable import Process
 
-    @Suite(.timeLimit(.minutes(1)))
+    @Suite(.hang)
     struct `Process.Spawn.Child Tests` {
         typealias Scarcity = `Process.Spawn.Scarcity Tests`
 
@@ -54,7 +56,7 @@
             let events = try Process.Spawn._events()
             let registration = try await Process.Spawn._reading(ISO.`9945`.Kernel.Descriptor(_rawValue: ends.write), on: events)
             await #expect(throws: Process.Error.events(.right(.platform(.posix(EBADF))))) {
-                try await child.output(stdout: registration, stderr: nil, timeout: nil, on: events, clock: ContinuousClock())
+                try await child.output(stdout: registration, stderr: nil, timeout: nil, on: events, clock: Clock.Test())
             }
             #expect(kill(Int32(child.id), 0) == -1)
         }
@@ -127,7 +129,7 @@
             let child = try Self.launch(.init(executable: "/bin/sleep", arguments: ["0.1"]))
             let events = try Process.Spawn._events()
             let output = Task {
-                try await child.output(stdout: nil, stderr: nil, fed: (feed, done), timeout: nil, on: events, clock: ContinuousClock())
+                try await child.output(stdout: nil, stderr: nil, fed: (feed, done), timeout: nil, on: events, clock: Clock.Test())
             }
             try await events.wait(exit: child.id)
             try feed.start { ended.finish() }.join()

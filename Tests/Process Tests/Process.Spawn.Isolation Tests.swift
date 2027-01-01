@@ -4,6 +4,7 @@
     @_spi(Syscall) import ISO_9945
     @_spi(Syscall) import ISO_9945_Kernel_Process
     import POSIX_Kernel_File
+    import Standard_Library_Extensions_Test_Support
     import Testing
     @testable import Process
 
@@ -116,7 +117,7 @@
         @Suite
         struct `Isolation Tests` {
 
-            @Test(.timeLimit(.minutes(1)))
+            @Test(.hang)
             func `one retained sentinel reaches an unisolated low-level child and not an isolated one with redirected stdio`() throws {
                 let control = try Fixture.uniqueOutput()
                 defer { unsafe unlink(control) }
@@ -190,7 +191,7 @@
                 #expect(isolatedReport == controlReport, "isolated stdio \(isolatedReport), unisolated stdio \(controlReport)")
             }
 
-            @Test(.timeLimit(.minutes(1)))
+            @Test(.hang)
             func `a Process.Spawn child does not see the retained sentinel while stdio stays captured`() throws {
                 let sentinel = try Kernel.Pipe.pipe()
                 let descriptor = sentinel.read._rawValue

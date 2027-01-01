@@ -1,6 +1,7 @@
 #if !os(Windows)
 
     import ISO_9945_Kernel_Process
+    import Standard_Library_Extensions_Test_Support
     import Testing
     @testable import Process
 
@@ -28,46 +29,41 @@
             )
         }
 
-        @Test(.timeLimit(.minutes(1)))
+        @Test(.hang)
         func `a child that cleans up on the terminate signal ends with its own exit code`() throws {
-            let started = ContinuousClock.now
             let output = try Process.Spawn.run(
                 Self.configuration("trap 'echo cleaned; exit 4' TERM; while :; do sleep 0.1; done")
             )
             #expect(output.status == .exited(code: 4))
             #expect(output.expired)
             #expect(Swift.String(decoding: output.stdout ?? [], as: UTF8.self) == "cleaned\n")
-            #expect(ContinuousClock.now - started < .seconds(15))
         }
 
-        @Test(.timeLimit(.minutes(1)))
+        @Test(.hang)
         func `a child that ignores the terminate signal is killed after the grace period`() throws {
-            let started = ContinuousClock.now
-            let output = try Process.Spawn.run(Self.configuration(Self.deaf, grace: .seconds(1)))
+            let output = try Process.Spawn.run(
+                Self.configuration("trap 'sleep 0.5; echo cleaned' TERM; while :; do sleep 0.1; done", grace: .seconds(3))
+            )
             #expect(output.status == .signaled(signal: 9))
             #expect(output.expired)
-            #expect(ContinuousClock.now - started >= .milliseconds(1500))
+            #expect(Swift.String(decoding: output.stdout ?? [], as: UTF8.self) == "cleaned\n")
         }
 
-        @Test(.timeLimit(.minutes(1)))
+        @Test(.hang)
         func `no grace kills at once`() throws {
-            let started = ContinuousClock.now
             let output = try Process.Spawn.run(Self.configuration("exec sleep 30", grace: .zero))
             #expect(output.status == .signaled(signal: 9))
-            #expect(ContinuousClock.now - started < .seconds(15))
         }
 
-        @Test(.timeLimit(.minutes(1)))
+        @Test(.hang)
         func `a group of its own ends with the child, a grandchild that ignores the terminate signal included`() throws {
-            let started = ContinuousClock.now
             let output = try Process.Spawn.run(
-                Self.configuration("(\(Self.deaf)) & exec sleep 40", group: .own)
+                Self.configuration("(\(Self.deaf)) & exec sleep 40", grace: .seconds(3600), group: .own)
             )
             #expect(output.status == .signaled(signal: 15))
-            #expect(ContinuousClock.now - started < .seconds(15))
         }
 
-        @Test(.timeLimit(.minutes(1)))
+        @Test(.hang)
         func `the group of a spawned child is its own only when asked`() throws {
             for (group, own) in [(Process.Spawn.Group.inherited, false), (.own, true)] {
                 let handle = try Process.Spawn.spawn(.init(executable: "/bin/sleep", arguments: ["0.3"], group: group))
@@ -77,7 +73,7 @@
             }
         }
 
-        @Test(.timeLimit(.minutes(1)))
+        @Test(.hang)
         func `a child that ended in time is not expired, though a grandchild holds the pipe past the limit`() throws {
             let output = try Process.Spawn.run(Self.configuration("sleep 2 & exit 0"))
             #expect(output.status == .exited(code: 0))

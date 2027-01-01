@@ -1,4 +1,5 @@
 #if os(Windows)
+    import Standard_Library_Extensions_Test_Support
     import Testing
     import WinSDK
     @testable import Process
@@ -16,46 +17,42 @@
     }
 
     extension Process.Spawn.Test.Integration {
-        @Test(.timeLimit(.minutes(1)), arguments: Streams.allCases)
+        @Test(.hang, arguments: Streams.allCases)
         func `fifty milliseconds bounds every capture policy`(
             _ streams: Streams
         ) throws(Process.Error) {
-            let start = ContinuousClock().now
             let output = try Process.Spawn.run(
                 .init(
                     executable: #"C:\Windows\System32\cmd.exe"#,
-                    arguments: ["/D", "/C", "ping -n 7 127.0.0.1 >nul"],
+                    arguments: ["/D", "/C", "ping -n 3600 127.0.0.1 >nul"],
                     stdout: streams.output,
                     stderr: streams.error,
                     timeout: .milliseconds(50)
                 )
             )
             #expect(output.status == .signaled(signal: 9))
-            #expect(ContinuousClock().now - start < .seconds(3))
             #expect((output.stdout != nil) == (streams.output == .pipe))
             #expect((output.stderr != nil) == (streams.error == .pipe))
         }
 
-        @Test(.timeLimit(.minutes(1)))
+        @Test(.hang)
         func `fast exit preserves its code and cancels the deadline`() throws(Process
             .Error)
         {
-            let start = ContinuousClock().now
             let output = try Process.Spawn.run(
                 .init(
                     executable: #"C:\Windows\System32\cmd.exe"#,
                     arguments: ["/D", "/C", "echo fast & exit /b 17"],
                     stdout: .pipe,
                     stderr: .pipe,
-                    timeout: .seconds(20)
+                    timeout: .seconds(3600)
                 )
             )
             #expect(output.status == .exited(code: 17))
-            #expect(ContinuousClock().now - start < .seconds(5))
             #expect(Swift.String(decoding: output.stdout ?? [], as: UTF8.self).contains("fast"))
         }
 
-        @Test(.timeLimit(.minutes(1)))
+        @Test(.hang)
         func `partial output survives a timeout`() throws(Process
             .Error)
         {
@@ -80,18 +77,17 @@
             )
         }
 
-        @Test(.timeLimit(.minutes(1)))
+        @Test(.hang)
         func `deadline survives root exit until inherited pipes close`()
             throws(Process
             .Error)
         {
-            let start = ContinuousClock().now
             let output = try Process.Spawn.run(
                 .init(
                     executable: #"C:\Windows\System32\cmd.exe"#,
                     arguments: [
                         "/D", "/C",
-                        "start /b ping.exe -n 7 127.0.0.1 & echo root-exited & exit /b 0",
+                        "start /b ping.exe -n 3600 127.0.0.1 & echo root-exited & exit /b 0",
                     ],
                     stdout: .pipe,
                     stderr: .pipe,
@@ -99,13 +95,12 @@
                 )
             )
             #expect(output.status == .signaled(signal: 9))
-            #expect(ContinuousClock().now - start < .seconds(3))
             #expect(
                 Swift.String(decoding: output.stdout ?? [], as: UTF8.self).contains("root-exited")
             )
         }
 
-        @Test(.timeLimit(.minutes(1)))
+        @Test(.hang)
         func `timeout preserves an unrelated process`() throws(Process.Error) {
             let bystander = try Process.Spawn.spawn(
                 .init(
@@ -127,7 +122,7 @@
             #expect(status == .exited(code: 29))
         }
 
-        @Test(.timeLimit(.minutes(1)), arguments: [Swift.Duration.zero, .milliseconds(-1)])
+        @Test(.hang, arguments: [Swift.Duration.zero, .milliseconds(-1)])
         func `nonpositive timeout never waits indefinitely`(
             _ timeout: Swift.Duration
         ) throws(Process.Error) {
@@ -228,7 +223,7 @@
             """#
         }
 
-        @Test(.timeLimit(.minutes(1)))
+        @Test(.hang)
         func `normal timed return preserves a continuing descendant`() throws(Process.Error) {
             let parent = GetCurrentProcessId()
             let script = Self.descendant(parent: parent, inheritingCapturedPipes: false)
@@ -259,7 +254,7 @@
             #expect(active == UInt32(WAIT_TIMEOUT))
         }
 
-        @Test(.timeLimit(.minutes(1)))
+        @Test(.hang)
         func `unused inherited capture handles retain the deadline`() throws(Process.Error) {
             let parent = GetCurrentProcessId()
             let script = Self.descendant(parent: parent, inheritingCapturedPipes: true)
@@ -290,7 +285,7 @@
             #expect(active == UInt32(WAIT_OBJECT_0))
         }
 
-        @Test(.timeLimit(.minutes(1)))
+        @Test(.hang)
         func `nil timeout preserves normal completion`() throws(Process.Error) {
             let output = try Process.Spawn.run(
                 .init(

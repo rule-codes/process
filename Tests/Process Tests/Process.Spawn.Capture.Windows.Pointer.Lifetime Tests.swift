@@ -1,13 +1,14 @@
 #if os(Windows)
 
     import Path
+    import Standard_Library_Extensions_Test_Support
     import Testing
     @testable import Process
 
     extension Process.Spawn {
         @Suite
         struct Integration {
-            @Test(.timeLimit(.minutes(1)))
+            @Test(.hang)
             func `Spawn with simultaneous directory + environment: both the child's cwd and its environment reflect the values passed, not garbage from a dangling pointer`() throws {
                 let output = try Process.Spawn.run(
                     Process.Spawn.Configuration(

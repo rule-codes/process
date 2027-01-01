@@ -2,12 +2,13 @@
 
     import Process
     import Process_Interface
+    import Standard_Library_Extensions_Test_Support
     import Testing
 
     extension Process.Running {
         @Suite
         struct Test {
-            @Test(.timeLimit(.minutes(1)))
+            @Test(.hang)
             func `Running answered by a spawn gives what Process.Spawn.run gives`() throws {
                 let configuration = Process.Spawn.Configuration(
                     executable: "/bin/echo",

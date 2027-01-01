@@ -183,7 +183,7 @@ let package = Package(
                     condition: .when(platforms: [.windows], traits: ["IO"])
                 ),
                 .product(name: "Byte", package: "byte", condition: .when(traits: ["IO"])),
-                .product(name: "Clock Concurrency", package: "clock", condition: .when(traits: ["IO"])),
+                .product(name: "Clock Concurrency", package: "clock"),
                 .product(name: "Either", package: "either", condition: .when(traits: ["IO"])),
                 .product(name: "Stream", package: "stream", condition: .when(traits: ["IO"])),
                 .product(name: "Stream Test Support", package: "stream", condition: .when(traits: ["IO"])),
@@ -217,6 +217,7 @@ let package = Package(
                     package: "posix",
                     condition: .when(platforms: [.macOS, .iOS, .tvOS, .watchOS, .visionOS, .linux])
                 ),
+                .product(name: "Standard Library Extensions Test Support", package: "standard-library-extensions"),
             ]
         ),
     ],

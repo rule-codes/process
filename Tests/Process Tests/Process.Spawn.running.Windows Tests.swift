@@ -7,6 +7,7 @@
     import Process
     import Stream
     import Stream_Test_Support
+    import Standard_Library_Extensions_Test_Support
     import Testing
     import Thread_Completion_Stream
     import WinSDK
@@ -58,7 +59,7 @@
     }
 
     extension `Process.Spawn.running.Windows Tests` {
-        @Test(.timeLimit(.minutes(2)))
+        @Test(.hang)
         func `the time limit ends the child by the caller's sequence, closed by a kill, on the clock given`() async throws {
             let (sleeps, sleeping) = AsyncStream.makeStream(of: Swift.Void.self)
             let clock = Announced(sleeps: sleeping)
@@ -94,7 +95,7 @@
             #expect(finished.expired)
         }
 
-        @Test(.timeLimit(.minutes(2)))
+        @Test(.hang)
         func `an interrupt reaches a child in its own group and no other, and nothing once it is reaped`() async throws {
             let finished = try await Process.Spawn.running(Shared.sleeper) { child throws in
                 #expect(try child.control.signal(.interrupt) == false)
@@ -104,7 +105,7 @@
             #expect(try finished.value.terminate() == false)
         }
 
-        @Test(.timeLimit(.minutes(2)))
+        @Test(.hang)
         func `a grandchild in the child's own group ends with the scope`() async throws {
             let script = "(Start-Process ping -ArgumentList '-t','127.0.0.1' -WindowStyle Hidden -PassThru).Id; Start-Sleep 60"
             let finished = try await Process.Spawn.running(Self.shell(script, group: .own)) { child throws in
@@ -118,7 +119,7 @@
             }
         }
 
-        @Test(.timeLimit(.minutes(5)))
+        @Test(.hang)
         func `collected output takes bytes as stdin, more than a pipe holds in both directions`() async throws {
             let sent = [Swift.UInt8](Stream.Laws.pattern(4_194_304).map { Swift.UInt8(bitPattern: $0) })
             let output = try await Process.Spawn.output(
@@ -131,7 +132,7 @@
             #expect(output.status == .exited(code: 0))
         }
 
-        @Test(.timeLimit(.minutes(2)))
+        @Test(.hang)
         func `the async wait answers with the exit code`() async throws {
             let handle = try Process.Spawn.spawn(
                 .init(executable: #"C:\Windows\System32\cmd.exe"#, arguments: ["/D", "/C", "exit 5"])
@@ -139,7 +140,7 @@
             #expect(try await handle.wait() == .exited(code: 5))
         }
 
-        @Test(.timeLimit(.minutes(2)))
+        @Test(.hang)
         func `a child that stops reading its bytes early is no failure`() async throws {
             let output = try await Process.Spawn.output(
                 of: Self.shell("exit 0", stdin: .bytes([Swift.UInt8](repeating: 120, count: 4_194_304)))
@@ -147,7 +148,7 @@
             #expect(output.status == .exited(code: 0))
         }
 
-        @Test(.timeLimit(.minutes(2)))
+        @Test(.hang)
         func `a child that writes without end meets the limit`() async throws {
             var endless = Shared.endless
             endless = .init(executable: endless.executable, arguments: endless.arguments, stdout: .pipe, limit: 1000)
@@ -157,7 +158,7 @@
             #expect(!output.succeeded)
         }
 
-        @Test(.timeLimit(.minutes(2)))
+        @Test(.hang)
         func `the time limit and cancellation end collected output`() async throws {
             let expired = try await Process.Spawn.output(
                 of: Self.shell("Start-Sleep 60", timeout: .milliseconds(500))
@@ -177,7 +178,7 @@
             #expect(await task.value)
         }
 
-        @Test(.timeLimit(.minutes(5)))
+        @Test(.hang)
         func `each stream goes to the null device, a file, a lent handle or the other stream`() async throws {
             let script = "[Console]::Out.Write('out'); [Console]::Error.Write('err')"
             let silent = try await Process.Spawn.output(of: Self.shell(script, stdout: .null, stderr: .pipe))
@@ -208,7 +209,7 @@
             #expect(Self.text(lent.stdout) == "outoutoutout")
         }
 
-        @Test(.timeLimit(.minutes(5)))
+        @Test(.hang)
         func `the blocking form takes the same redirections`() throws {
             let script = "[Console]::Out.Write('out'); [Console]::Error.Write('err')"
             let joined = try Process.Spawn.run(Self.shell(script, stderr: .stdout))
@@ -220,7 +221,7 @@
             #expect(try handle.wait() == .exited(code: 0))
         }
 
-        @Test(.timeLimit(.minutes(5)))
+        @Test(.hang, .bug("https://github.com/rule-codes/Issues/issues/421"))
         func `many collected outputs at once leave no handle open`() async throws {
             let both = Shared.both
             _ = try await Process.Spawn.output(of: both)

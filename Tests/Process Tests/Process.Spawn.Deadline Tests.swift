@@ -1,4 +1,5 @@
 #if os(Windows)
+    import Standard_Library_Extensions_Test_Support
     import Testing
     import Synchronization
     import Windows_Kernel_Process
@@ -44,7 +45,7 @@
     }
 
     extension Process.Spawn.Deadline.Test.Unit {
-        @Test(.timeLimit(.minutes(1)), arguments: [49, 50, 51])
+        @Test(.hang, .bug("https://github.com/rule-codes/Issues/issues/421"), arguments: [49, 50, 51])
         func `completion uses the deadline while the watcher is gated`(
             _ milliseconds: Int
         ) throws(Process.Error) {
