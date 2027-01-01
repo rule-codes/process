@@ -8,7 +8,7 @@
     import Testing
     import Thread
 
-    @Suite(.serialized, .hang)
+    @Suite(.hang)
     struct `Process.Watch Tests` {
         final class Lines: Sendable {
             // SAFETY: a lock, because the watch thread writes lines while no executor runs tasks.
@@ -106,20 +106,26 @@
 
         @Test
         func `a step that grows memory is reported`() async {
-            let lines = Lines()
-            let held = await Process.Watch.measuring("growing", writing: lines.write) { Self.touch(mebibytes: 128) }
-            #expect(held.last == 1)
-            #expect(lines.all.count == 1)
-            #expect(lines.all.first?.hasPrefix("memory: growing took ") == true)
+            await #expect(processExitsWith: .success) {
+                let lines = `Process.Watch Tests`.Lines()
+                let held = await Process.Watch.measuring("growing", writing: lines.write) {
+                    `Process.Watch Tests`.touch(mebibytes: 128)
+                }
+                #expect(held.last == 1)
+                #expect(lines.all.count == 1)
+                #expect(lines.all.first?.hasPrefix("memory: growing took ") == true)
+            }
         }
 
         @Test
         func `a step that does not grow memory is not reported`() async {
-            #expect(Self.touch(mebibytes: 256).last == 1)
-            let lines = Lines()
-            let answer = await Process.Watch.measuring("quiet", writing: lines.write) { 1 }
-            #expect(answer == 1)
-            #expect(lines.all == [])
+            await #expect(processExitsWith: .success) {
+                #expect(`Process.Watch Tests`.touch(mebibytes: 256).last == 1)
+                let lines = `Process.Watch Tests`.Lines()
+                let answer = await Process.Watch.measuring("quiet", writing: lines.write) { 1 }
+                #expect(answer == 1)
+                #expect(lines.all == [])
+            }
         }
 
         @Test
@@ -141,11 +147,13 @@
 
         @Test
         func `an answer that grows memory is reported with its line`() async {
-            let lines = Lines()
-            let watch = Process.Watch(writing: lines.write)
-            let held = await watch.answering("GET /large") { Self.touch(mebibytes: 512) }
-            #expect(held.last == 1)
-            #expect(lines.all.first?.hasSuffix("while answering GET /large") == true)
+            await #expect(processExitsWith: .success) {
+                let lines = `Process.Watch Tests`.Lines()
+                let watch = Process.Watch(writing: lines.write)
+                let held = await watch.answering("GET /large") { `Process.Watch Tests`.touch(mebibytes: 512) }
+                #expect(held.last == 1)
+                #expect(lines.all.first?.hasSuffix("while answering GET /large") == true)
+            }
         }
 
         @Test
