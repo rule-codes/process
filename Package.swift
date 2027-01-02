@@ -15,6 +15,7 @@ let package = Package(
         .library(name: "Process", targets: ["Process"]),
         .library(name: "Process Current", targets: ["Process Current"]),
         .library(name: "Process Interface", targets: ["Process Interface"]),
+        .library(name: "Process Interface Test Support", targets: ["Process Interface Test Support"]),
         .library(name: "Process Benchmark", targets: ["Process Benchmark"]),
     ],
     traits: [
@@ -159,6 +160,14 @@ let package = Package(
                 .product(name: "Benchmark", package: "benchmark", condition: .when(traits: ["Benchmark"])),
             ]
         ),
+        .target(
+            name: "Process Interface Test Support",
+            dependencies: [
+                .target(name: "Process"),
+                .target(name: "Process Interface"),
+            ],
+            path: "Tests/Support"
+        ),
         .testTarget(
             name: "Process Benchmark Tests",
             dependencies: [
@@ -174,6 +183,7 @@ let package = Package(
                 .target(name: "Process"),
                 .target(name: "Process Current"),
                 .target(name: "Process Interface"),
+                .target(name: "Process Interface Test Support"),
                 .product(name: "Path", package: "path"),
                 .product(name: "Thread", package: "thread"),
                 .product(name: "Thread Event Stream", package: "thread", condition: .when(traits: ["IO"])),

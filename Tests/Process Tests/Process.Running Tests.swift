@@ -27,7 +27,7 @@
                     }
                     return Process.Output(status: .exited(code: 7), stdout: Array("made".utf8))
                 }
-                let output = try running(Process.Spawn.Configuration(executable: "known"))
+                let output = try running(Process.Spawn.Configuration(executable: "known", stdout: .pipe))
                 #expect(output == Process.Output(status: .exited(code: 7), stdout: Array("made".utf8)))
                 #expect(throws: Process.Error.executableNotFound("absent")) {
                     try running(Process.Spawn.Configuration(executable: "absent"))
