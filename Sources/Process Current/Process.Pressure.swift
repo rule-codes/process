@@ -5,7 +5,7 @@ public import Process
 #endif
 
 extension Process {
-    @frozen public struct Pressure: Sendable, Hashable {
+    @frozen public struct Pressure: Hashable {
         public var memory: Share?
         public var processor: Share?
         public var io: Share?

@@ -1,7 +1,7 @@
 public import Process
 
 extension Process.Usage {
-    @frozen public struct Bytes: Sendable, Hashable {
+    @frozen public struct Bytes: Hashable {
         public var read: Cardinal
         public var written: Cardinal
 

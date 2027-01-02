@@ -8,7 +8,7 @@
 
 extension Process {
 
-    @frozen public struct Handle: ~Copyable, Sendable {
+    @frozen public struct Handle: ~Copyable {
         #if !os(Windows)
 
             public let id: ISO.`9945`.Kernel.Process.ID

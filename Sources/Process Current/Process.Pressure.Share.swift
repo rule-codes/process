@@ -5,7 +5,7 @@ public import Process
 #endif
 
 extension Process.Pressure {
-    @frozen public struct Share: Sendable, Hashable {
+    @frozen public struct Share: Hashable {
         public var some: Double
         public var full: Double?
 

@@ -14,7 +14,7 @@ internal import Product_Macro
 
 extension Process.Usage {
     @Memberwise
-    @frozen public struct Total: Sendable, Hashable {
+    @frozen public struct Total: Hashable {
         public var user: Swift.Duration
         public var system: Swift.Duration
         public var faults: Faults

@@ -14,7 +14,7 @@ internal import Product_Macro
 
 extension Process {
     @Memberwise
-    @frozen public struct Usage: Sendable, Hashable {
+    @frozen public struct Usage: Hashable {
         public var total: Total
         public var resident: Cardinal?
         public var peak: Cardinal?

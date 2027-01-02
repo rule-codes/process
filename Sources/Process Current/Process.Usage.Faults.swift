@@ -1,7 +1,7 @@
 public import Process
 
 extension Process.Usage {
-    @frozen public struct Faults: Sendable, Hashable {
+    @frozen public struct Faults: Hashable {
         public var minor: Cardinal
         public var major: Cardinal
 

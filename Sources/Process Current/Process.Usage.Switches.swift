@@ -1,7 +1,7 @@
 public import Process
 
 extension Process.Usage {
-    @frozen public struct Switches: Sendable, Hashable {
+    @frozen public struct Switches: Hashable {
         public var voluntary: Cardinal
         public var involuntary: Cardinal
 

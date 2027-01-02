@@ -8,7 +8,7 @@ internal import Product_Macro
 
 extension Process {
     @Memberwise
-    @frozen public struct Memory: Sendable, Hashable {
+    @frozen public struct Memory: Hashable {
         public var anonymous: Cardinal?
         public var huge: Cardinal?
     }
