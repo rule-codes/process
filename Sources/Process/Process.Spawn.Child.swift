@@ -405,7 +405,7 @@
             bytes: [UInt8]
         ) async -> Process.Error? {
             guard var writer = sink.take() else { return nil }
-            let given = bytes.map { Byte(bitPattern: $0) }
+            let given = [Byte](bitPatterns: bytes)
             do throws(Kernel.Completion.Failure) {
                 try await writer.write(given.span)
             } catch {

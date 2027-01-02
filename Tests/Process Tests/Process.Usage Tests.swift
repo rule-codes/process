@@ -14,8 +14,8 @@
             #expect(resident > .zero)
             #expect(try #require(usage.peak) >= resident)
             #expect(try #require(usage.virtual) >= resident)
-            #expect(try #require(usage.threads) >= Cardinal(UInt(1)))
-            #expect(try #require(usage.descriptors) >= Cardinal(UInt(3)))
+            #expect(try #require(usage.threads) >= Cardinal.one)
+            #expect(try #require(usage.descriptors) >= Cardinal(3))
         }
 
         @Test

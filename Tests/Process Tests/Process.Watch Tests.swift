@@ -61,7 +61,7 @@
             #expect(grew(7, Cardinal(Process.Watch.grown + 7)))
             #expect(!grew(8, Cardinal(Process.Watch.grown + 7)))
             #expect(!grew(grown, .zero))
-            #expect(!grew(Cardinal(Swift.UInt.max), Cardinal(Swift.UInt.max)))
+            #expect(!grew(Cardinal.max, Cardinal.max))
             #expect(!grew(nil, grown) && !grew(.zero, nil))
         }
 

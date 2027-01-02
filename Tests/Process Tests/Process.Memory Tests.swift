@@ -9,7 +9,7 @@
         @Test
         func `the current process has anonymous memory`() throws {
             let memory = try #require(Process.Memory.current)
-            #expect(memory.anonymous.map { $0 > Cardinal(UInt(0)) } == true)
+            #expect(memory.anonymous.map { $0 > Cardinal.zero } == true)
             #expect(memory.huge != nil)
         }
 
